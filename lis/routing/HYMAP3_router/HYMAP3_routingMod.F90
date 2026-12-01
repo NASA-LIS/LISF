@@ -205,6 +205,10 @@ module HYMAP3_routingMod
      real,    allocatable :: rivwth(:,:)      !river width [m]
      real,    allocatable :: rivhgt(:,:)        !river heihgt [m]
      real                 :: rslpmin          !minimum slope [-]
+     !ag(01Dec2026) Configurable inertia slope limits, new defaults.
+     real                 :: rslpmax = 1.       !maximum river slope [m/m]
+     real                 :: bckslpmax = -1.e-3 !minimum backwater slope [m/m]
+     real                 :: fslpmax = 1.       !maximum absolute floodplain slope [m/m]
      real,    allocatable :: rivare(:,:)        !river surface area [m2]
      real,    allocatable :: runoff0(:)       !input runoff [mm.dt-1]
      real,    allocatable :: basflw0(:)       !input baseflow [mm.dt-1]
@@ -459,6 +463,7 @@ contains
     use LIS_routingMod
     use LIS_timeMgrMod
     use HYMAP3_netcdf_utilsMod
+    use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
 
     implicit none
 
@@ -547,6 +552,8 @@ contains
 
     integer              :: iresop
     real                 :: cadp
+    !ag(01Dec2026) Optional local-inertia slope caps from lis.config.
+    real                 :: rslpmax, bckslpmax, fslpmax
 
     integer              :: ngres, icg_down, ix, iy, l
     integer              :: ncloc_resop
@@ -840,6 +847,49 @@ contains
        endif
        write(LIS_logunit,*)"[INFO] HYMAP3 routing method: ",trim(flowtype)
     enddo
+
+    !ag(01Dec2026) Local-inertia slope limits. The new values are used
+    ! when the labels are absent; users may restore the LISF master values
+    ! by specifying all three options in lis.config.
+    rslpmax = 1.
+    bckslpmax = -1.e-3
+    fslpmax = 1.
+    call ESMF_ConfigFindLabel(LIS_config, &
+         "HYMAP3 maximum river slope:",rc=status)
+    if(status==0)then
+       call ESMF_ConfigGetAttribute(LIS_config,rslpmax,rc=status)
+       call LIS_verify(status, &
+            "HYMAP3 maximum river slope: invalid value")
+    endif
+    call ESMF_ConfigFindLabel(LIS_config, &
+         "HYMAP3 minimum backwater slope:",rc=status)
+    if(status==0)then
+       call ESMF_ConfigGetAttribute(LIS_config,bckslpmax,rc=status)
+       call LIS_verify(status, &
+            "HYMAP3 minimum backwater slope: invalid value")
+    endif
+    call ESMF_ConfigFindLabel(LIS_config, &
+         "HYMAP3 maximum floodplain slope:",rc=status)
+    if(status==0)then
+       call ESMF_ConfigGetAttribute(LIS_config,fslpmax,rc=status)
+       call LIS_verify(status, &
+            "HYMAP3 maximum floodplain slope: invalid value")
+    endif
+    if(.not.ieee_is_finite(rslpmax).or.rslpmax <= 0.0 .or. &
+         .not.ieee_is_finite(bckslpmax).or.bckslpmax > 0.0 .or. &
+         .not.ieee_is_finite(fslpmax).or.fslpmax <= 0.0)then
+       write(LIS_logunit,*) &
+            "[ERR] HYMAP3 slope limits must be finite; river/floodplain > 0, backwater <= 0"
+       call LIS_endrun()
+    endif
+    do n=1,LIS_rc%nnest
+       HYMAP3_routing_struc(n)%rslpmax = rslpmax
+       HYMAP3_routing_struc(n)%bckslpmax = bckslpmax
+       HYMAP3_routing_struc(n)%fslpmax = fslpmax
+    enddo
+    write(LIS_logunit,*)"[INFO] HYMAP3 maximum river slope: ",rslpmax
+    write(LIS_logunit,*)"[INFO] HYMAP3 minimum backwater slope: ",bckslpmax
+    write(LIS_logunit,*)"[INFO] HYMAP3 maximum floodplain slope: ",fslpmax
 
     !adaptive is the default time step method
     steptype="adaptive"

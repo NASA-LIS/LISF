@@ -214,11 +214,8 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   integer              :: iresop
 
   !ag(8Nov2024)
-  !slope constrainsts for model stability
-
-  real, parameter :: rslpmax    = 1.
-  real, parameter :: bckslpmax  = -1.e-3
-  real, parameter :: fslpmax    = 1.
+  !ag(01Dec2026) Local-inertia slope constraints read from lis.config.
+  real :: rslpmax, bckslpmax, fslpmax
 
   !ag (5Apr2025)
   real, allocatable    :: sfcelv_glb(:)
@@ -245,6 +242,11 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
 #if (defined SPMD)
   external :: MPI_BCAST
 #endif
+
+  !ag(01Dec2026) Obtain each nest's limits once per routing substep.
+  rslpmax = HYMAP3_routing_struc(n)%rslpmax
+  bckslpmax = HYMAP3_routing_struc(n)%bckslpmax
+  fslpmax = HYMAP3_routing_struc(n)%fslpmax
 
   ! ================================================
   !convert units [kg m-2 sec-1] to [m3 sec-1] and aggregate surface
