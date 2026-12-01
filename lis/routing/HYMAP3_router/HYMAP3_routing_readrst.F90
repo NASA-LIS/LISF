@@ -26,6 +26,7 @@ subroutine HYMAP3_routing_readrst
 ! !USES:
   use ESMF
   use HYMAP3_routingMod, only : HYMAP3_routing_struc
+  use HYMAP3_vectorRestartMod, only: HYMAP3_vector_verify_restart
   use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   use LIS_coreMod
   use LIS_fileIOMod
@@ -105,6 +106,9 @@ subroutine HYMAP3_routing_readrst
         call LIS_verify(status, "Error opening file "//&
              trim(HYMAP3_routing_struc(n)%rstfile))
 #endif
+        !ag(23Nov2026) Native vector restarts must match permanent IDs,
+        ! connectivity and local HYMAP_grid_area before loading any state.
+        call HYMAP3_vector_verify_restart(n,ftn)
         if(HYMAP3_routing_struc(n)%useens.eq.0) then
            call HYMAP3_readvar_restart(ftn,n,&
                 HYMAP3_routing_struc(n)%rivsto,&

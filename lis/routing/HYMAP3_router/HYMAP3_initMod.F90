@@ -151,18 +151,26 @@ contains
        enddo
     enddo
 
+    !ag(25Nov2026) A positive downstream x-coordinate does not ensure
+    ! that the downstream cell belongs to the active routing mask.
+    ! Use the same global river sequence as HYMAP3_get_sindex.  An edge
+    ! leaving that sequence is a terminal domain boundary, not an MPI edge.
     do i=1,nseqall
-       if(outlet(i)==0)then
-          ix=seqx(i)
-          iy=seqy(i)
-          ix1 = ix + offx - 1
-          iy1 = iy + offy - 1
-          jx=nextx(ix1,iy1)
-          jy=nexty(ix1,iy1)
-          next(i)=sindex(jx,jy)
-       else
-          next(i)=imis
+       next(i)=imis
+       if(outlet(i)/=0)cycle
+       ix=seqx(i)
+       iy=seqy(i)
+       ix1=ix+offx-1
+       iy1=iy+offy-1
+       jx=nextx(ix1,iy1)
+       jy=nexty(ix1,iy1)
+       if(jx>=1.and.jx<=nxg.and.jy>=1.and.jy<=nyg)then
+          if(sindex(jx,jy)>0)then
+             next(i)=sindex(jx,jy)
+             cycle
+          endif
        endif
+       outlet(i)=1
     enddo
   end subroutine HYMAP3_get_seq
   ! ================================================
@@ -187,8 +195,10 @@ contains
     integer               :: seqx(nseqall)
     integer               :: seqy(nseqall)
     integer               :: i,ix,iy,jx,jy
+    integer               :: nboundary
 
     i=0
+    nboundary=0
 
     !ag(22Nov2026) Outlets have no downstream cell. Explicitly initialize
     ! the entire array before the grid-to-vector sequence is constructed;
@@ -210,15 +220,38 @@ contains
           endif
        enddo
     enddo
+    !ag(25Nov2026) Normalize downstream pointers against the actual
+    ! routing domain.  The legacy code determined outlets from nextx>0
+    ! alone, so a channel draining outside mask could retain outlet=0
+    ! and next=-9999.  That was unsafe and is rejected by network MPI.
+    ! Keep all valid in-domain links unchanged.  Represent links outside
+    ! the modeled routing domain as terminal boundaries, with next=0.
     do i=1,nseqall
-       if(outlet(i)==0) then
-          ix = seqx(i)
-          iy = seqy(i)
-          jx = nextx(ix,iy)
-          jy = nexty(ix,iy)
-          next(i) = sindex(jx,jy)
+       if(outlet(i)/=0)cycle
+       ix=seqx(i)
+       iy=seqy(i)
+       jx=nextx(ix,iy)
+       jy=nexty(ix,iy)
+       if(jx>=1.and.jx<=nxg.and.jy>=1.and.jy<=nyg)then
+          if(sindex(jx,jy)>0)then
+             next(i)=sindex(jx,jy)
+             cycle
+          endif
+       endif
+       outlet(i)=1
+       next(i)=0
+       nboundary=nboundary+1
+       if(nboundary<=10)then
+          write(LIS_logunit,*) '[WARN] HYMAP3 downstream outside routing mask:',&
+               ' cell=',ix,iy,' downstream=',jx,jy
        endif
     enddo
+    if(nboundary>0)then
+       write(LIS_logunit,*) '[WARN] HYMAP3 additional domain-boundary outlets:',&
+            nboundary
+       write(LIS_logunit,*) '[WARN] Review mask and downstream topology;',&
+            ' these are not necessarily ocean outlets'
+    endif
 
   end subroutine HYMAP3_get_sindex
   ! ================================================

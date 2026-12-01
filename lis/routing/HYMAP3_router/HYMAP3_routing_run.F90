@@ -41,6 +41,7 @@ subroutine HYMAP3_routing_run(n)
   use HYMAP3_evapMod
   use HYMAP3_initMod
   use HYMAP3_routingMod
+  use HYMAP3_vectorHistoryMod, only: HYMAP3_vector_diagnose
   use LIS_constantsMod
   use LIS_coreMod
   use LIS_FORC_AttributesMod
@@ -353,6 +354,9 @@ subroutine HYMAP3_routing_run(n)
            ! Preview diagnostics are needed only while routing is rectangular.
            if(.not.HYMAP3_routing_struc(n)%catchment_active) &
                 call HYMAP3_catchment_transfer_runoff(n,m,tmpr,tmpb)
+           if(HYMAP3_routing_struc(n)%vecflag==1)then
+              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff,baseflow)
+           else
 
            call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),1,&
                 HYMAP3_routing_struc(n)%nseqall,&
@@ -364,6 +368,7 @@ subroutine HYMAP3_routing_run(n)
                 HYMAP3_routing_struc(n)%imis,&
                 HYMAP3_routing_struc(n)%seqx,&
                 HYMAP3_routing_struc(n)%seqy,tmpb,baseflow)
+           endif
 
          !bias correct runoff fields
            if(HYMAP3_routing_struc(n)%rbiasflag>0)then
@@ -556,6 +561,9 @@ subroutine HYMAP3_routing_run(n)
            call LIS_tile2grid(n,tmpb,baseflow_t)
            if(.not.HYMAP3_routing_struc(n)%catchment_active) &
                 call HYMAP3_catchment_transfer_runoff(n,1,tmpr,tmpb)
+           if(HYMAP3_routing_struc(n)%vecflag==1)then
+              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff,baseflow)
+           else
 
            call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),1,&
                 HYMAP3_routing_struc(n)%nseqall,&
@@ -567,12 +575,16 @@ subroutine HYMAP3_routing_run(n)
                 HYMAP3_routing_struc(n)%imis,&
                 HYMAP3_routing_struc(n)%seqx,&
                 HYMAP3_routing_struc(n)%seqy,tmpb,baseflow)
+           endif
         else
 
            call readrunoffdata(trim(LIS_rc%runoffdatasource)//char(0),&
                 n,tmpr,tmpb)
            if(.not.HYMAP3_routing_struc(n)%catchment_active) &
                 call HYMAP3_catchment_transfer_runoff(n,1,tmpr,tmpb)
+           if(HYMAP3_routing_struc(n)%vecflag==1)then
+              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff,baseflow)
+           else
 
            call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),1,&
                 HYMAP3_routing_struc(n)%nseqall,&
@@ -584,6 +596,7 @@ subroutine HYMAP3_routing_run(n)
                 HYMAP3_routing_struc(n)%imis,&
                 HYMAP3_routing_struc(n)%seqx,&
                 HYMAP3_routing_struc(n)%seqy,tmpb,baseflow)
+           endif
 
         endif
 
@@ -828,67 +841,67 @@ subroutine HYMAP3_routing_run(n)
      endif
 
      do t=1, LIS_rc%nroutinggrid(n)*LIS_rc%nensem(n)
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_RIVSTO,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_RIVSTO,&
              value=rivsto_lvec(t),vlevel=1,unit="m3",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_RIVDPH,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_RIVDPH,&
              value=rivdph_lvec(t),vlevel=1,unit="m",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_RIVVEL,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_RIVVEL,&
              value=rivvel_lvec(t),vlevel=1,unit="m s-1",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_STREAMFLOW,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_STREAMFLOW,&
              value=rivout_lvec(t),vlevel=1,unit="m3 s-1",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_FLDEVAP,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_FLDEVAP,&
              value=evpout_lvec(t),vlevel=1,unit="kg m-2 s-1",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_FLDOUT,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_FLDOUT,&
              value=fldout_lvec(t),vlevel=1,unit="m3 s-1",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_FLDSTO,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_FLDSTO,&
              value=fldsto_lvec(t),vlevel=1,unit="m3",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_FLDDPH,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_FLDDPH,&
              value=flddph_lvec(t),vlevel=1,unit="m",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_FLDVEL,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_FLDVEL,&
              value=fldvel_lvec(t),vlevel=1,unit="m s-1",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_FLDFRC,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_FLDFRC,&
              value=fldfrc_lvec(t),vlevel=1,unit="-",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_FLDARE,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_FLDARE,&
              value=fldare_lvec(t),vlevel=1,unit="m2",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_SFCELV,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_SFCELV,&
              value=sfcelv_lvec(t),vlevel=1,unit="m",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_RNFSTO,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_RNFSTO,&
              value=rnfsto_lvec(t),vlevel=1,unit="mm",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_BSFSTO,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_BSFSTO,&
              value=bsfsto_lvec(t),vlevel=1,unit="mm",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_RNFDWI,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_RNFDWI,&
              value=rnfdwi_lvec(t),vlevel=1,unit="mm",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_BSFDWI,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_BSFDWI,&
              value=bsfdwi_lvec(t),vlevel=1,unit="mm",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_SURFWS,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_SURFWS,&
              value=surfws_lvec(t),vlevel=1,unit="mm",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_ewat,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_ewat,&
              value=ewat_lvec(t),vlevel=1,unit="kg m-2 s-1",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_edif,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_edif,&
              value=edif_lvec(t),vlevel=1,unit="kg m-2 s-1",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_DRSTO,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_DRSTO,&
              value=drsto_lvec(t),vlevel=1,unit="m3",&
              direction="-")
-        call LIS_diagnoseRoutingOutputVar(n, t,LIS_MOC_DROUT,&
+        call HYMAP3_vector_diagnose(n, t,LIS_MOC_DROUT,&
              value=drout_lvec(t),vlevel=1,unit="m3 s-1",&
              direction="-")
      enddo
@@ -1012,7 +1025,12 @@ subroutine HYMAP3_grid2tile_dispatch(n,m,tvar,tvar_ens)
   real, intent(inout) :: tvar_ens(LIS_rc%nroutinggrid(n)*LIS_rc%nensem(n))
   real, allocatable :: grid(:,:),original(:)
   integer :: i
-  if(HYMAP3_routing_struc(n)%catchment_active)then
+  if(HYMAP3_routing_struc(n)%vecflag==1)then
+     !ag(23Nov2026) Vector routing output is already in tile order.
+     ! Bypass grid reconstruction; permanent global ID is recovered
+     ! only when the 1D NetCDF history is written.
+     call HYMAP3_grid2tile(n,m,tvar,tvar_ens)
+  elseif(HYMAP3_routing_struc(n)%catchment_active)then
      allocate(grid(LIS_rc%lnc(n),LIS_rc%lnr(n)))
      call HYMAP3_catchment_restore_grid(n,tvar,grid)
      allocate(original(LIS_rc%nroutinggrid(n)))

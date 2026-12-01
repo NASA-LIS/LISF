@@ -48,6 +48,10 @@ module HYMAP3_routingMod
   use HYMAP3_catchmentMPIMod
   !ag(23Nov2026) Initialization-only processor decomposition diagnostics.
   use HYMAP3_decompDiagMod
+  !ag(23Nov2026) Native vector graph and sparse LIS area mapping.
+  use HYMAP3_vectorNativeMod
+  use HYMAP3_vectorInitMapMod
+  use HYMAP3_vectorAreaMapMod
 
   implicit none
 
@@ -78,6 +82,7 @@ module HYMAP3_routingMod
   public :: HYMAP3_network_operator_scatter
   public :: HYMAP3_catchment_transfer_runoff
   public :: HYMAP3_catchment_extract_grid, HYMAP3_catchment_restore_grid
+  public :: HYMAP3_vector_transfer_runoff
 
 !-----------------------------------------------------------------------------
 ! !PUBLIC TYPES:
@@ -412,6 +417,13 @@ module HYMAP3_routingMod
      ! === vector-based HyMAP implementation ===
      character(LIS_CONST_PATH_LEN) :: vecfile  !vector input file
      integer               :: vecflag          !vector input flag
+     !ag(23Nov2026) Permanent global vector network, independent of MPI ranks.
+     integer :: vector_global_count = 0
+     integer, allocatable :: vector_gid(:),vector_next_glb(:),vector_outlet_glb(:)
+     real, allocatable :: vector_lon(:),vector_lat(:),vector_grarea_glb(:)
+     integer, allocatable :: vector_lis_gx(:),vector_lis_gy(:)
+     type(HYMAP3_vector_area_map_dec) :: vector_area_map
+     type(HYMAP3_catchment_transfer_dec) :: vector_area_transfer
 
      !ag(4Apr2025)
      ! ===== runoff bias correction =====
@@ -708,19 +720,43 @@ contains
                '[INFO] HYMAP3 parameters in 1D vector mode'
           !if vector input file is provided, vecflag gets value 1
           HYMAP3_routing_struc(n)%vecflag=1
-          !get HYMAP3 vector dimensions
+          !ag(23Nov2026) Native vectors require catchment ownership. Do
+          ! not override an accidental rectangular selection silently.
+          if(.not.HYMAP3_routing_struc(n)%catchment_active)then
+             write(LIS_logunit,*) &
+                  '[ERR] Native vector input requires HYMAP3 processor decomposition: catchment'
+             call LIS_endrun()
+          endif
+          !ag(23Nov2026) Native vectors have no rectangular routing owner.
+          ! Routing itself uses LIS's established network MPI plan.
+          HYMAP3_routing_struc(n)%catchment_active=.true.
+          HYMAP3_routing_struc(n)%catchment_preview_flag=0
+          if(HYMAP3_routing_struc(n)%network_mpi_flag/=1)then
+             write(LIS_logunit,*) '[ERR] Vector domain requires network MPI option 1'
+             call LIS_endrun()
+          endif
+          if(LIS_rc%nensem(n)/=1)then
+             write(LIS_logunit,*) '[ERR] Native vector mode currently requires one ensemble member'
+             call LIS_endrun()
+          endif
+          if(trim(LIS_rc%wout)/='netcdf')then
+             write(LIS_logunit,*) '[ERR] Native vector history requires LIS output format netcdf'
+             call LIS_endrun()
+          endif
+          if(LIS_rc%wsingle==1)then
+             write(LIS_logunit,*) '[ERR] Native vector history requires bundled output (wsingle=0)'
+             call LIS_endrun()
+          endif
           call HYMAP3_vector_read_dims(n)
+          call HYMAP3_vector_prepare_native(n)
           write(LIS_logunit,*) '[INFO] HYMAP3 vector input file: ',&
                trim(HYMAP3_routing_struc(n)%vecfile), &
                HYMAP3_routing_struc(n)%nz,HYMAP3_routing_struc(n)%nseqall
        else
           write(LIS_logunit,*) '[INFO] HYMAP3 parameters in 2D grid mode'
        endif
-       if(HYMAP3_routing_struc(n)%catchment_preview_flag==1.and. &
-            HYMAP3_routing_struc(n)%vecflag/=0)then
-          write(LIS_logunit,*) '[ERR] Catchment preview currently requires gridded input'
-          call LIS_endrun()
-       endif
+       !ag(23Nov2026) Diagnostics for native vectors use global reach IDs.
+       ! The old grid-only PREVIEW guard must not reject native input.
     enddo
 
     !ag (12Sep2019)
@@ -1050,6 +1086,25 @@ contains
             HYMAP3_routing_struc(n)%rbiasflag
     enddo
 
+    !ag(23Nov2026) Native-vector optional operators require global reach-ID
+    ! indexing; the 2-D grid/rectangle lookups below are not valid for vectors.
+    ! Check BEFORE reading parameters or allocating optional operator fields.
+    ! Keep the existing operators unchanged for gridded HyMAP-3.
+    do n=1,LIS_rc%nnest
+       if(HYMAP3_routing_struc(n)%vecflag==1)then
+          if(HYMAP3_routing_struc(n)%bifflag/=0.or. &
+               HYMAP3_routing_struc(n)%insertflag/=0.or. &
+               HYMAP3_routing_struc(n)%flowtype==4.or. &
+               HYMAP3_routing_struc(n)%enable2waycpl/=0.or. &
+               HYMAP3_routing_struc(n)%evapflag/=0)then
+             write(LIS_logunit,*) &
+                  '[ERR] Native vector input: optional operator requires '// &
+                  'reach-ID mapping (bifurcation/insertion/urban/2-way/evaporation)'
+             call LIS_endrun()
+          endif
+       endif
+    enddo
+
     write(LIS_logunit,*) '[INFO] Initializing HYMAP3....'
     !allocate matrixes
     do n=1, LIS_rc%nnest
@@ -1093,7 +1148,12 @@ contains
                mask,HYMAP3_routing_struc(n)%nseqall)
 
        elseif(HYMAP3_routing_struc(n)%vecflag==1)then
-          !there's nothing to be done here
+          !ag(23Nov2026) nseqall already contains THIS MPI rank's river
+          ! elements; vector_global_count remains the global dimension.
+          if(HYMAP3_routing_struc(n)%nseqall<1)then
+             write(LIS_logunit,*) '[ERR] Native vector rank owns no river elements'
+             call LIS_endrun()
+          endif
        endif
 
        LIS_rc%nroutinggrid(n) = HYMAP3_routing_struc(n)%nseqall
@@ -1491,6 +1551,12 @@ contains
        !read grid-based input parameters
        if(HYMAP3_routing_struc(n)%vecflag==0)then
           write(LIS_logunit,*) '[INFO] Get HYMAP3 cell vector sequence'
+          !ag(25Nov2026) HYMAP3_get_sindex now safely converts links
+          ! leaving the active routing mask to terminal domain outlets.
+          ! The original strict preview guard is superseded: retained
+          ! below for traceability but disabled to avoid rejecting these
+          ! legitimate terminal links before normalization.
+#if 0
           !ag(22Nov2026) Guard downstream pointers in the preview BEFORE
           ! constructing the global sequence; the original conversion
           ! assumes these coordinates and destination cells are valid.
@@ -1515,6 +1581,8 @@ contains
                 enddo
              enddo
           endif
+
+#endif
 
           call HYMAP3_get_sindex(LIS_rc%gnc(n),&
                LIS_rc%gnr(n),&
@@ -1966,6 +2034,21 @@ contains
 
           !read vectorized input parameters
        elseif(HYMAP3_routing_struc(n)%vecflag==1)then
+          !ag(23Nov2026) No 2D-to-1D grid step is needed here. The global
+          ! vector graph has already been partitioned, and each rank reads
+          ! its own parameters in permanent global river-ID order.
+          HYMAP3_routing_struc(n)%sindex=0
+          HYMAP3_routing_struc(n)%seqx=0
+          HYMAP3_routing_struc(n)%seqy=0
+          HYMAP3_routing_struc(n)%seqx_glb=0
+          HYMAP3_routing_struc(n)%seqy_glb=0
+          do i=1,HYMAP3_routing_struc(n)%nseqall
+             ix=HYMAP3_routing_struc(n)%vector_gid(i)
+             HYMAP3_routing_struc(n)%next(i)=HYMAP3_routing_struc(n)%vector_next_glb(ix)
+             HYMAP3_routing_struc(n)%outlet(i)=HYMAP3_routing_struc(n)%vector_outlet_glb(ix)
+          enddo
+          HYMAP3_routing_struc(n)%next_glb=HYMAP3_routing_struc(n)%vector_next_glb
+          HYMAP3_routing_struc(n)%outlet_glb=HYMAP3_routing_struc(n)%vector_outlet_glb
           ctitle = 'HYMAP_river_width'
           if(HYMAP3_routing_struc(n)%useens.eq.0) then
              call HYMAP3_vector_read_param(ctitle,n,1, &
@@ -2241,6 +2324,20 @@ contains
        HYMAP3_routing_struc(n)%resopflag=0
        call ESMF_ConfigGetAttribute(LIS_config,&
             HYMAP3_routing_struc(n)%resopflag,default=0,rc=status)
+
+       !ag(23Nov2026) Yassin reservoir operations currently translate
+       ! reservoir coordinates with sindex/seqx_glb/seqy_glb. These are
+       ! deliberately zero for native vector domains; using them would
+       ! access invalid grid indices and corrupt memory. Do not wait for
+       ! the catchment setup guard at the end of initialization: by then
+       ! reservoir setup has already accessed the unsupported arrays.
+       if(HYMAP3_routing_struc(n)%vecflag==1.and. &
+            HYMAP3_routing_struc(n)%resopflag/=0)then
+          write(LIS_logunit,*) &
+               '[ERR] Native vector input: HYMAP3 reservoir operation option must be 0 '// &
+               'until reach-ID reservoir mapping is implemented'
+          call LIS_endrun()
+       endif
 
        if(HYMAP3_routing_struc(n)%resopflag==1)then
 
@@ -3574,7 +3671,23 @@ contains
                   '[ERR] Catchment routing with routing DA/perturbation is not yet validated'
              call LIS_endrun()
           endif
-          call HYMAP3_activate_catchment(n)
+          if(HYMAP3_routing_struc(n)%vecflag==1)then
+             !ag(23Nov2026) Native parameters are already catchment-local.
+             ! Never call the gridded state-permutation helper.
+             if(HYMAP3_routing_struc(n)%resopflag/=0.or. &
+                  HYMAP3_routing_struc(n)%bifflag/=0.or. &
+                  HYMAP3_routing_struc(n)%insertflag/=0.or. &
+                  HYMAP3_routing_struc(n)%flowtype==4.or. &
+                  HYMAP3_routing_struc(n)%enable2waycpl/=0.or. &
+                  HYMAP3_routing_struc(n)%evapflag/=0)then
+                write(LIS_logunit,*) &
+                     '[ERR] Vector domain: reservoir, bifurcation, insertion, urban, 2-way and evaporation operators require reach-ID adaptation'
+                call LIS_endrun()
+             endif
+             call HYMAP3_vector_build_runoff_mapping(n)
+          else
+             call HYMAP3_activate_catchment(n)
+          endif
           call HYMAP3_network_build(n)
           if(HYMAP3_routing_struc(n)%flowtype==4)call HYMAP3_network_build_urban(n)
           call HYMAP3_network_build_operator_map(n)
@@ -4002,6 +4115,169 @@ contains
     HYMAP3_routing_struc(n)%catchment_baseflow(:,m)=vec(2,:)
   end subroutine HYMAP3_catchment_transfer_runoff
 
+  !ag(23Nov2026) Read a vector river graph and pre-assign the same
+  ! catchment ownership used by the validated gridded/catchment router.
+  ! Preserve LIS rectangular forcing grids; only HyMAP routing is vector.
+  subroutine HYMAP3_vector_prepare_native(n)
+    use LIS_coreMod
+    use LIS_logMod
+    use LIS_mpiMod
+    implicit none
+    integer, intent(in) :: n
+    integer :: ng,nl,i,gid,stat,ncut,p
+    integer, allocatable :: load(:)
+    character(256) :: message
+    ng=HYMAP3_routing_struc(n)%nseqall
+    allocate(HYMAP3_routing_struc(n)%vector_next_glb(ng), &
+         HYMAP3_routing_struc(n)%vector_outlet_glb(ng), &
+         HYMAP3_routing_struc(n)%vector_lon(ng), &
+         HYMAP3_routing_struc(n)%vector_lat(ng), &
+         HYMAP3_routing_struc(n)%vector_grarea_glb(ng), &
+         HYMAP3_routing_struc(n)%catchment_owner(ng),load(LIS_npes))
+    call HYMAP3_vector_load_graph(trim(HYMAP3_routing_struc(n)%vecfile),ng, &
+         HYMAP3_routing_struc(n)%vector_next_glb, &
+         HYMAP3_routing_struc(n)%vector_outlet_glb, &
+         HYMAP3_routing_struc(n)%vector_lon, &
+         HYMAP3_routing_struc(n)%vector_lat, &
+         HYMAP3_routing_struc(n)%vector_grarea_glb,stat,message)
+    if(stat/=0)then
+       write(LIS_logunit,*) '[ERR] Native vector graph: ',trim(message)
+       call LIS_endrun()
+    endif
+    call HYMAP3_partition_catchments( &
+         HYMAP3_routing_struc(n)%vector_next_glb,LIS_npes, &
+         HYMAP3_routing_struc(n)%catchment_owner,load,ncut,stat,message)
+    if(stat/=0)then
+       write(LIS_logunit,*) '[ERR] Native vector partition: ',trim(message)
+       call LIS_endrun()
+    endif
+    nl=load(LIS_localPet+1)
+    HYMAP3_routing_struc(n)%vector_global_count=ng
+    HYMAP3_routing_struc(n)%nseqall=nl
+    allocate(HYMAP3_routing_struc(n)%vector_gid(nl), &
+         HYMAP3_routing_struc(n)%catchment_counts(0:LIS_npes-1), &
+         HYMAP3_routing_struc(n)%catchment_offsets(0:LIS_npes))
+    HYMAP3_routing_struc(n)%catchment_counts=load
+    HYMAP3_routing_struc(n)%catchment_offsets(0)=0
+    do p=0,LIS_npes-1
+       HYMAP3_routing_struc(n)%catchment_offsets(p+1)= &
+            HYMAP3_routing_struc(n)%catchment_offsets(p)+load(p+1)
+    enddo
+    i=0
+    do gid=1,ng
+       if(HYMAP3_routing_struc(n)%catchment_owner(gid)==LIS_localPet)then
+          i=i+1
+          HYMAP3_routing_struc(n)%vector_gid(i)=gid
+       endif
+    enddo
+    if(i/=nl)then
+       write(LIS_logunit,*) '[ERR] Native vector ownership mismatch'
+       call LIS_endrun()
+    endif
+    if(LIS_masterproc)write(LIS_logunit,*) &
+         '[INFO] Native vector: reaches, processors, river-link cuts ',ng,LIS_npes,ncut
+  end subroutine HYMAP3_vector_prepare_native
+
+  !ag(23Nov2026) Build sparse area-constrained forcing once; the target
+  ! MUST be HYMAP_grid_area, NEVER cumulative HYMAP_drain_area.
+  subroutine HYMAP3_vector_build_runoff_mapping(n)
+    use LIS_coreMod
+    use LIS_logMod
+    implicit none
+    integer, intent(in) :: n
+    integer :: nx,ny,ix,iy,j,stat
+    real(kind=8), allocatable :: lis_area(:),target(:)
+    real(kind=8) :: dx,dy,latitude,radius
+    character(256) :: message
+    nx=LIS_rc%gnc(n);ny=LIS_rc%gnr(n)
+    allocate(lis_area(nx*ny),target(HYMAP3_routing_struc(n)%vector_global_count))
+    radius=6371000.d0
+    !ag(23Nov2026) LIS uses gridDesc(n,1)=0 for latitude/longitude.
+    ! Do not assume projected dx/dy are physical metres; a projected
+    ! LIS grid will need actual per-cell areas before vector mapping.
+    if(nint(LIS_rc%gridDesc(n,1))/=0)then
+       write(LIS_logunit,*) '[ERR] Vector runoff allocation currently supports latitude-longitude LIS grids only'
+       call LIS_endrun()
+    endif
+    if(.not.allocated(LIS_domain(n)%glat))then
+       write(LIS_logunit,*) '[ERR] Vector runoff allocation requires LIS global cell latitudes'
+       call LIS_endrun()
+    endif
+    if(size(LIS_domain(n)%glat)/=nx*ny)then
+       write(LIS_logunit,*) '[ERR] Vector runoff allocation: LIS global lat size mismatch'
+       call LIS_endrun()
+    endif
+    dx=abs(dble(LIS_rc%gridDesc(n,9)))
+    dy=abs(dble(LIS_rc%gridDesc(n,10)))
+    if(dx<=0.d0.or.dy<=0.d0)then
+       write(LIS_logunit,*) '[ERR] Vector runoff mapping: LIS grid spacing missing'
+       call LIS_endrun()
+    endif
+    do j=1,nx*ny
+       latitude=dble(LIS_domain(n)%glat(j))
+       lis_area(j)=radius*radius*(dx*acos(-1.d0)/180.d0)* &
+            abs(sin(min(90.d0,latitude+dy/2.d0)*acos(-1.d0)/180.d0)- &
+                sin(max(-90.d0,latitude-dy/2.d0)*acos(-1.d0)/180.d0))
+    enddo
+    target=dble(HYMAP3_routing_struc(n)%vector_grarea_glb)
+    call HYMAP3_vector_init_lis_area_map(n, &
+         HYMAP3_routing_struc(n)%vector_lon, &
+         HYMAP3_routing_struc(n)%vector_lat,target,lis_area, &
+         HYMAP3_routing_struc(n)%catchment_owner,16, &
+         HYMAP3_routing_struc(n)%vector_area_map, &
+         HYMAP3_routing_struc(n)%vector_area_transfer, &
+         HYMAP3_routing_struc(n)%vector_lis_gx, &
+         HYMAP3_routing_struc(n)%vector_lis_gy,stat,message)
+    if(stat/=0)then
+       write(LIS_logunit,*) '[ERR] Native vector area mapping: ',trim(message)
+       call LIS_endrun()
+    endif
+    write(LIS_logunit,*) '[INFO] Native vector runoff mapping rank / recv edges', &
+         LIS_localPet,size(HYMAP3_routing_struc(n)%vector_area_transfer%recv_gid)
+  end subroutine HYMAP3_vector_build_runoff_mapping
+
+  !ag(23Nov2026) Redistribute raw LIS runoff/baseflow via the existing
+  ! MPI edge transfer, then convert area-weighted volume to equivalent
+  ! HYMAP runoff RATE. The model's grarea and physics remain unchanged.
+  subroutine HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,runoff,baseflow)
+    use LIS_coreMod
+    use LIS_logMod
+    use LIS_mpiMod
+    implicit none
+    integer, intent(in) :: n
+    real, intent(in) :: tmpr(:,:),tmpb(:,:)
+    real, intent(out) :: runoff(:),baseflow(:)
+    integer :: stat,i
+    character(256) :: message
+    real, allocatable :: input(:,:,:),edges(:,:),output(:,:)
+    real(kind=8), allocatable :: global_flow(:,:),model_area(:)
+    allocate(input(size(tmpr,1),size(tmpr,2),2), &
+         edges(2,size(HYMAP3_routing_struc(n)%vector_area_transfer%recv_gid)), &
+         output(2,size(runoff)),global_flow(2,size(runoff)), &
+         model_area(size(runoff)))
+    input(:,:,1)=tmpr;input(:,:,2)=tmpb
+    call HYMAP3_catchment_forward( &
+         HYMAP3_routing_struc(n)%vector_area_transfer, &
+         HYMAP3_routing_struc(n)%vector_lis_gx, &
+         HYMAP3_routing_struc(n)%vector_lis_gy, &
+         LIS_ews_halo_ind(n,LIS_localPet+1), &
+         LIS_nss_halo_ind(n,LIS_localPet+1),input,edges,stat)
+    if(stat/=0)then
+       write(LIS_logunit,*) '[ERR] Native vector forcing exchange',stat
+       call LIS_endrun()
+    endif
+    model_area=dble(HYMAP3_routing_struc(n)%grarea)
+    call HYMAP3_vector_model_runoff_rate( &
+         HYMAP3_routing_struc(n)%vector_area_map, &
+         HYMAP3_routing_struc(n)%catchment_owner,LIS_localPet, &
+         edges,model_area,output,global_flow,stat,message)
+    if(stat/=0)then
+       write(LIS_logunit,*) '[ERR] Native vector runoff rate: ',trim(message)
+       call LIS_endrun()
+    endif
+    runoff=output(1,:);baseflow=output(2,:)
+  end subroutine HYMAP3_vector_transfer_runoff
+
   subroutine HYMAP3_vector_read_dims(n)
 
     !USES:
@@ -4095,19 +4371,21 @@ contains
     inquire(file=HYMAP3_routing_struc(n)%vecfile,exist=file_exists)
     if(file_exists) then
 
-       call LIS_verify(nf90_open(path=HYMAP3_routing_struc(n)%vecfile,&
-            mode=NF90_NOWRITE, ncid = ftn), &
-            'nf90_open failed in HYMAP3_vector_read_param in HYMAP3_routingMod')
-       call LIS_verify(nf90_inq_varid(ftn,trim(ctitle),varid), &
-            'nf90_inq_varid failed for '//trim(ctitle)//&
-            ' in HYMAP3_vector_read_param in HYMAP3_routingMod')
-
-       call LIS_verify(nf90_get_var(ftn,varid, array), &
-            'nf90_get_var failed for '//trim(ctitle)//&
-            ' in HYMAP3_vector_read_param in HYMAP3_routingMod')
-
-       call LIS_verify(nf90_close(ftn),&
-            'nf90_close failed in HYMAP3_routingMod')
+       !ag(23Nov2026) The old reader returned the FIRST nlocal values
+       ! on every rank. That was incorrect for a partitioned vector domain.
+       ! Read global variable and select permanent IDs for THIS owner.
+       block
+          integer :: rvstat
+          character(256) :: rvmsg
+          call HYMAP3_vector_read_owned_real( &
+               trim(HYMAP3_routing_struc(n)%vecfile),trim(ctitle), &
+               HYMAP3_routing_struc(n)%vector_global_count, &
+               HYMAP3_routing_struc(n)%vector_gid,array,rvstat,rvmsg)
+          if(rvstat/=0)then
+             write(LIS_logunit,*) '[ERR] HYMAP3 vector read: ',trim(rvmsg)
+             call LIS_endrun()
+          endif
+       end block
 
     else
        write(LIS_logunit,*) '[ERR] parameter input file '// &
@@ -6629,6 +6907,29 @@ contains
 
     np=LIS_npes
     ng=LIS_rc%glbnroutinggrid(n)
+    if(HYMAP3_routing_struc(n)%vecflag==1)then
+       !ag(23Nov2026) No rectangular grid correspondence exists for an
+       ! arbitrary 1D river graph. Count only actual catchment river cuts.
+       ! The gridded diagnostic is preserved completely unchanged.
+       allocate(cload(np),cout(np),cin(np),ccell(np),cflag(ng))
+       call HYMAP3_decomp_count(HYMAP3_routing_struc(n)%next_glb, &
+            HYMAP3_routing_struc(n)%outlet_glb, &
+            HYMAP3_routing_struc(n)%catchment_owner,np, &
+            cload,cout,cin,ccell,cflag,ncatch,ierr)
+       if(ierr/=0)then
+          write(LIS_logunit,*) '[ERR] Native vector decomposition count:',ierr
+          call LIS_endrun()
+       endif
+       write(LIS_logunit,*) '[INFO] Native vector decomposition: reaches/ranks/cross-rank links', &
+            ng,np,ncatch
+       do p=0,np-1
+          write(LIS_logunit,'(a,5i12)') '[INFO] Native vector rank/cells/out/in/boundary ', &
+               p,cload(p+1),cout(p+1),cin(p+1),ccell(p+1)
+       enddo
+       if(HYMAP3_routing_struc(n)%decomposition_nc_flag==1) &
+            write(LIS_logunit,*) '[WARN] Gridded decomposition NetCDF disabled for vector input; see 1D history'
+       return
+    endif
     allocate(rect_owner(ng),rload(np),rout(np),rin(np),rcell(np),rflag(ng))
     call HYMAP3_catchment_map_sources( &
          HYMAP3_routing_struc(n)%sindex,np, &

@@ -12,6 +12,7 @@ subroutine HYMAP3_routing_output(n)
   ! Augusto Getirana - 11/15/2011
   use ESMF
   use HYMAP3_routingMod
+  use HYMAP3_vectorHistoryMod, only: HYMAP3_vector_write_history
   use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   use LIS_coreMod
   use LIS_fileIOMod
@@ -92,11 +93,16 @@ subroutine HYMAP3_routing_output(n)
 !-----------------------------------------------------------------------
            ! Grib expects soil layers to be in cm.
            ! lyrthk = (/100.0,300.0,600.0,1000.0/) mm.
+           !ag(23Nov2026) 1D native history retains LIS metadata/statistics.
+           if(HYMAP3_routing_struc(n)%vecflag==1)then
+              call HYMAP3_vector_write_history(n,filename)
+           else
            call LIS_writeRoutingModelOutput(n, filename, name, &
                 open_stats,  &
                 outInterval=HYMAP3_routing_struc(n)%outInterval, &
                 nsoillayers = 1,lyrthk = (/1.0/), nsoillayers2 = 1, &
                 group=2)
+           endif
         endif
      endif
   endif
