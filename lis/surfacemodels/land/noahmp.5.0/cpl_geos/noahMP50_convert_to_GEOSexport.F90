@@ -26,6 +26,7 @@ subroutine NoahMP50_convert_to_GEOSexport(n)
         fveg = nm%fveg
 
         ! --- Total Runoff flux ---
+        ! intended units are mm/soil timestep, but this may derive the cumulative Q throughout the full simulation period. Test this at run time.
         nm%totalrunoff = nm%runsf + nm%runsb
 
         ! --- Heat and moisture exchange coefficients ---
