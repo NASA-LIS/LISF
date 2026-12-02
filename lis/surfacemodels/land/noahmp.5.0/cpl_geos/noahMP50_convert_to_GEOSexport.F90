@@ -26,7 +26,7 @@ subroutine NoahMP50_convert_to_GEOSexport(n)
         fveg = nm%fveg
 
         ! --- Total Runoff flux ---
-        nm%totalrunoff = (nm%runsf + nm%runsb) / nm%soiltimestep
+        nm%totalrunoff = nm%runsf + nm%runsb
 
         ! --- Heat and moisture exchange coefficients ---
         nm%ch_f = nm%rhoair * nm%ch
