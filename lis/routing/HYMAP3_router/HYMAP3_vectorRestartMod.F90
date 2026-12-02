@@ -24,7 +24,7 @@ module HYMAP3_vectorRestartMod
 contains
   subroutine HYMAP3_vector_annotate_restart(n,ncid)
     integer,intent(in) :: n,ncid
-    integer :: dim,nriver,v_id,v_lon,v_lat,v_area,v_next,st,i,nfile
+    integer :: dim,nriver,v_id,v_lon,v_lat,v_area,v_next,i,nfile
     if(HYMAP3_routing_struc(n)%vecflag/=1)return
     if(.not.LIS_masterproc)return
     nriver=HYMAP3_routing_struc(n)%vector_global_count

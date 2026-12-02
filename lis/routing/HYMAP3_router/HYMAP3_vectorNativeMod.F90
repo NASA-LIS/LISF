@@ -29,7 +29,7 @@ contains
     integer, intent(out) :: next_global(nriver), outlet(nriver), ierr
     real, intent(out) :: lon(nriver), lat(nriver), grid_area(nriver)
     character(*), intent(out) :: message
-    integer :: nc,vid,status,nproc,did,i
+    integer :: nc,vid,status,nproc,did
     integer, allocatable :: local_id(:),proc_id(:),next_id(:),next_proc(:), &
          delta(:),offset(:)
     real, allocatable :: fproc(:)

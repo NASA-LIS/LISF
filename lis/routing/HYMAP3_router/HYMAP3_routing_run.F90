@@ -123,6 +123,9 @@ subroutine HYMAP3_routing_run(n)
   external :: HYMAP3_model
   external :: HYMAP3_grid2tile
   external :: readrunoffdata
+  external :: HYMAP3_grid2vector_dispatch
+  external :: HYMAP3_grid2tile_dispatch
+  external :: HYMAP3_vector2grid_dispatch
 
   alarmCheck = LIS_isAlarmRinging(LIS_rc, "HYMAP3 router model alarm")
   if(alarmCheck) then
@@ -1025,6 +1028,9 @@ subroutine HYMAP3_grid2tile_dispatch(n,m,tvar,tvar_ens)
   real, intent(inout) :: tvar_ens(LIS_rc%nroutinggrid(n)*LIS_rc%nensem(n))
   real, allocatable :: grid(:,:),original(:)
   integer :: i
+
+  external :: HYMAP3_grid2tile
+
   if(HYMAP3_routing_struc(n)%vecflag==1)then
      !ag(23Nov2026) Vector routing output is already in tile order.
      ! Bypass grid reconstruction; permanent global ID is recovered

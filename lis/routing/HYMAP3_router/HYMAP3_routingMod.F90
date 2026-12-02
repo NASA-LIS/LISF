@@ -492,7 +492,6 @@ contains
     !ag (19Feb2016)
     real,    allocatable :: tmp_real(:,:),tmp_real_nz(:,:,:)
     integer, allocatable :: mask(:,:),maskg(:,:)
-    real,    allocatable :: elevtn(:,:)
 
     !ag (11Mar2016)
     integer, external  :: LIS_create_subdirs
@@ -543,11 +542,8 @@ contains
     real,    allocatable :: rivlen_glb(:)      !river length [m]
     real,    allocatable :: rivwth_glb(:)      !river width [m]
     real,    allocatable :: rivelv_glb(:)      !elevation of river bed [m]
-    real,    allocatable :: rivsto_glb(:)      !river storage [m3]
-    real,    allocatable :: fldsto_glb(:)      !floodplain storage [m3]
     real*8               :: bifelv1,bifsto1
     integer              :: ibif,ielv,ic,icg,iz
-    real*8               :: zelv
     !ag(11Oct2024)
 
     integer              :: iresop
@@ -557,9 +553,8 @@ contains
 
     integer              :: ngres, icg_down, ix, iy, l
     integer              :: ncloc_resop
-    integer, allocatable :: id_resop(:)
     integer, allocatable :: id_global_resop(:)
-    logical              :: resop_found,flag_x,flag_y
+    logical              :: flag_x,flag_y
 
     !ag(25Jan2026)
     real,    allocatable :: node_lon(:),node_lat(:),uparea(:)
@@ -3775,7 +3770,7 @@ contains
     use LIS_logMod
     implicit none
     integer, intent(in) :: n
-    integer :: ng,nl,k,p,idx,ix,iy,gid,i,ierr
+    integer :: ng,nl,k,p,idx,ix,iy,gid,i
     ng=LIS_rc%glbnroutinggrid(n)
     nl=size(HYMAP3_routing_struc(n)%catchment_transfer%recv_gid)
     if(nl<1)then
@@ -4235,7 +4230,7 @@ contains
     use LIS_logMod
     implicit none
     integer, intent(in) :: n
-    integer :: nx,ny,ix,iy,j,stat
+    integer :: nx,ny,j,stat
     real(kind=8), allocatable :: lis_area(:),target(:)
     real(kind=8) :: dx,dy,latitude,radius
     character(256) :: message
@@ -4297,7 +4292,7 @@ contains
     integer, intent(in) :: n
     real, intent(in) :: tmpr(:,:),tmpb(:,:)
     real, intent(out) :: runoff(:),baseflow(:)
-    integer :: stat,i
+    integer :: stat
     character(256) :: message
     real, allocatable :: input(:,:,:),edges(:,:),output(:,:)
     real(kind=8), allocatable :: global_flow(:,:),model_area(:)
@@ -4412,9 +4407,7 @@ contains
     real,         intent(inout) :: &
          array(HYMAP3_routing_struc(n)%nseqall,z)
 
-    integer                     :: ftn
     logical                     :: file_exists
-    integer                     :: varid
 
 #if (defined USE_NETCDF3 || defined USE_NETCDF4)
 
@@ -5750,7 +5743,7 @@ contains
     use LIS_logMod
     implicit none
     integer, intent(in) :: n
-    integer :: ng, p, i, k, gid, gd
+    integer :: ng, p, i, gid
     integer, allocatable :: cursor(:)
     logical, allocatable :: touched(:)
     ng=LIS_rc%glbnroutinggrid(n)
@@ -6944,8 +6937,9 @@ contains
     use LIS_logMod
     implicit none
     integer, intent(in) :: n
-    integer :: np,ng,ierr,p,nrect,ncatch,ii
-    integer, allocatable :: rect_owner(:),rload(:),rout(:),rin(:),rcell(:),rflag(:)
+    integer :: np,ng,ierr,p,nrect,ncatch
+    integer, allocatable :: rect_owner(:),rload(:),rout(:),rin(:),rcell(:), &
+         rflag(:)
     integer, allocatable :: cload(:),cout(:),cin(:),ccell(:),cflag(:)
     character(160) :: message
     character(16) :: method
