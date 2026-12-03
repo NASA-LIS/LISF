@@ -111,7 +111,6 @@ contains
 #if (defined SPMD)
     integer :: nreq,status
     integer, allocatable :: request(:),statuses(:,:)
-    external :: MPI_IRECV, MPI_ISEND, MPI_WAITALL
 #endif
     ierr=0
     nf=size(sendbuf,1)
