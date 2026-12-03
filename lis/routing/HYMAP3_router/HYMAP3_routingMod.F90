@@ -579,13 +579,6 @@ contains
     external :: perturbinit
     external :: perturbsetup
 
-#if (defined SPMD)
-    external :: MPI_ALLREDUCE
-    external :: MPI_ALLGATHER
-    external :: MPI_BCAST
-    external :: MPI_ALLGATHERV
-#endif
-
     allocate(HYMAP3_routing_struc(LIS_rc%nnest))
 
     HYMAP3_logunit = LIS_getNextUnitNumber()
@@ -5220,9 +5213,6 @@ contains
     logical, allocatable :: valid(:)
     real*8 :: vol, channel_vol, sumvol
     logical :: ok
-#if (defined SPMD)
-    external :: MPI_BCAST
-#endif
 
     ng = LIS_rc%glbnroutinggrid(n)
     nz = HYMAP3_routing_struc(n)%nz
@@ -5486,10 +5476,6 @@ contains
     integer        :: tmpvar(LIS_rc%glbnroutinggrid(n))
     integer        :: i,l,ix,iy,ix1,iy1
     integer        :: status
-
-#if (defined SPMD)
-    external :: MPI_ALLGATHERV
-#endif
 
     !ag(22Nov2026) Keep permanent river-ID order for integer globals.
     if(HYMAP3_routing_struc(n)%catchment_initialized)then
@@ -5842,7 +5828,6 @@ contains
     integer :: ierr
     integer :: req(max(1,LIS_npes))
     integer :: statuses(MPI_STATUS_SIZE,max(1,LIS_npes))
-    external :: MPI_IRECV, MPI_ISEND, MPI_WAITALL
 #endif
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(size(states,1)/=11.or.size(states,2)/=plan%noperator)then
@@ -5915,7 +5900,6 @@ contains
     integer :: ierr
     integer :: req(max(1,LIS_npes))
     integer :: statuses(MPI_STATUS_SIZE,max(1,LIS_npes))
-    external :: MPI_IRECV,MPI_ISEND,MPI_WAITALL
 #endif
     associate(plan => HYMAP3_routing_struc(n)%network)
       nr=0
@@ -5990,7 +5974,6 @@ contains
     integer :: ierr, nr
     integer :: req(2*LIS_npes)
     integer :: statuses(MPI_STATUS_SIZE,2*LIS_npes)
-    external :: MPI_IRECV, MPI_ISEND, MPI_WAITALL
 #endif
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(.not.plan%initialized.or.size(halo,2)/=plan%nout.or. &
@@ -6053,7 +6036,6 @@ contains
     integer :: ierr, nr
     integer :: req(2*LIS_npes)
     integer :: statuses(MPI_STATUS_SIZE,2*LIS_npes)
-    external :: MPI_IRECV, MPI_ISEND, MPI_WAITALL
 #endif
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(.not.plan%initialized)then
@@ -6267,7 +6249,6 @@ contains
     integer :: ierr, nr
     integer :: req(2*LIS_npes)
     integer :: statuses(MPI_STATUS_SIZE,2*LIS_npes)
-    external :: MPI_IRECV,MPI_ISEND,MPI_WAITALL
 #endif
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(.not.plan%urban_initialized)then
@@ -6360,10 +6341,6 @@ contains
     real           :: tmpvar(LIS_rc%glbnroutinggrid(n))
     integer        :: i,l,ix,iy,ix1,iy1
     integer        :: status
-
-#if (defined SPMD)
-    external :: MPI_ALLGATHERV
-#endif
 
     !ag(22Nov2026) Catchment-owned vectors are collected in owner order,
     ! then restored to permanent global river IDs. LIS tile counts unchanged.

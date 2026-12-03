@@ -239,10 +239,6 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   ! the loop. Preserve identical old-step values for SAME-RANK links.
   ! Frozen history now uses persistent, per-nest network work arrays.
 
-#if (defined SPMD)
-  external :: MPI_BCAST
-#endif
-
   !ag(01Dec2026) Obtain each nest's limits once per routing substep.
   rslpmax = HYMAP3_routing_struc(n)%rslpmax
   bckslpmax = HYMAP3_routing_struc(n)%bckslpmax

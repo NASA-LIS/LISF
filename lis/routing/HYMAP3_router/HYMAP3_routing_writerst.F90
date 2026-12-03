@@ -704,10 +704,6 @@ subroutine HYMAP3_writevar_restart(ftn, n, var, varid)
   integer           :: l,i,ix,iy,ix1,iy1
   integer :: ierr
 
-#if (defined SPMD)
-  external :: MPI_GATHERV
-#endif
-
   !ag(22Nov2026) Catchment vectors gather by global river ID;
   ! the NetCDF restart layout remains identical to rectangular routing.
   if(HYMAP3_routing_struc(n)%catchment_active)then
@@ -806,10 +802,6 @@ subroutine HYMAP3_writevar_restart_ens(ftn, n, var, varid)
   integer           :: m
   integer           :: l,i,ix,iy,ix1,iy1
   integer :: ierr
-
-#if (defined SPMD)
-  external :: MPI_GATHERV
-#endif
 
   !ag(22Nov2026) Catchment restart preserves original global IDs and
   ! member-interleaved NetCDF layout; no processor-order dependence.
