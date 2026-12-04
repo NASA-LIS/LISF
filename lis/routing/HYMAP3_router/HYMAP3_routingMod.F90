@@ -187,7 +187,7 @@ module HYMAP3_routingMod
      ! change.
      integer :: decomposition_log_flag = 1
      integer :: decomposition_nc_flag = 0
-     character(512) :: decomposition_nc_dir = '.'
+     character(LIS_CONST_PATH_LEN) :: decomposition_nc_dir = '.'
      !ag(22Nov2026) New active ownership; never alter LIS's rectangular
      ! routing tile counts. The old preview flag retains its diagnostics.
      logical :: catchment_active = .false.
@@ -4982,7 +4982,7 @@ contains
          resopoutmin(nresop)
 
     integer                   :: res
-    character(50)             :: resopname(nresop)
+    character(LIS_CONST_PATH_LEN)            :: resopname(nresop)
     character(LIS_CONST_PATH_LEN)            :: yfile
 
     call HYMAP3_read_header_resop(n,trim(resopheader),nresop,resopname, &
@@ -5015,7 +5015,7 @@ contains
     integer                   :: ins
     integer                   :: outlet_index(noutlet), &
          sealevelloc(noutlet)
-    character(50)             :: sealevelname(nsealevel)
+    character(LIS_CONST_PATH_LEN) :: sealevelname(nsealevel)
     character(LIS_CONST_PATH_LEN) :: yfile
 
     !read outlet list file
@@ -5219,7 +5219,7 @@ contains
 
     integer                   :: ins
     integer                   :: xinsert(ninsert),yinsert(ninsert)
-    character(50)             :: insertname(ninsert)
+    character(LIS_CONST_PATH_LEN)            :: insertname(ninsert)
     character(LIS_CONST_PATH_LEN)            :: yfile
 
     call HYMAP3_read_header(trim(insertheader),ninsert,insertname, &
@@ -7205,10 +7205,10 @@ contains
     integer, allocatable :: cload(:),cout(:),cin(:),ccell(:),cflag(:)
     character(160) :: message
     character(16) :: method
-    character(1024) :: outfile
+    character(LIS_CONST_PATH_LEN) :: outfile
     character(1024) :: nc_error
-    character(256) :: filename
-    character(512) :: ncdir
+    character(LIS_CONST_PATH_LEN) :: filename
+    character(LIS_CONST_PATH_LEN) :: ncdir
     logical :: hascatch
 
     np=LIS_npes
