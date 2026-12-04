@@ -25,7 +25,8 @@ contains
   ! Graph construction O(N), processor assignment O(N log N + N log P).
   ! IMPORTANT: this routine computes an ownership PLAN only; it does not
   ! redistribute LIS fields, routing state, or ESMF routing tiles.
-  subroutine HYMAP3_partition_catchments(next, np, owner, load, ncut, ierr, message)
+  subroutine HYMAP3_partition_catchments(next, np, owner, load, ncut, ierr, &
+       message)
     integer, intent(in) :: next(:), np
     integer, intent(out) :: owner(:), load(:), ncut, ierr
     character(*), intent(out) :: message

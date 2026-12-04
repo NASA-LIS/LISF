@@ -151,15 +151,23 @@ contains
     implicit none
 
     integer, intent(in)   :: nseqall
-    real,    intent(in)   :: drrad,drlgh !drainage width [m] and length density [m/m2]
-    real,    intent(in)   :: drden,drwth,drblk  ! gutter density [units/m2], width [m] and street block length [m]
+    real,    intent(in)   :: drrad,drlgh !drainage width [m] and length
+                                         ! density [m/m2]
+    real,    intent(in)   :: drden,drwth,drblk  ! gutter density [units/m2],
+                                                ! width [m] and street block
+                                                ! length [m]
     real,    intent(in)   :: grarea(nseqall) !grid cell area
     integer, intent(in)   :: next(nseqall)   !downstream grid cell
     real,    intent(in)   :: flowmap(nseqall)   !downstream grid cell
-    real,    intent(out)  :: drstomax(nseqall) !max. urban drainage storage [m3]
-    real,    intent(out) :: drtotwth(nseqall) !sum of gutter width within HyMAP grid cell [m]
-    real,    intent(out)  :: drnoutlet(nseqall) ! average number of drainage outlets within a grid cell [-]
-    real,    intent(out)  :: drtotlgh(nseqall) ! total urban drainage network length within a grid cell [m]
+    real,    intent(out)  :: drstomax(nseqall) !max. urban drainage storage
+                                               ! [m3]
+    real,    intent(out) :: drtotwth(nseqall) !sum of gutter width within
+                                              ! HyMAP grid cell [m]
+    real,    intent(out)  :: drnoutlet(nseqall) ! average number of drainage
+                                                ! outlets within a grid
+                                                ! cell [-]
+    real,    intent(out)  :: drtotlgh(nseqall) ! total urban drainage network
+                                               ! length within a grid cell [m]
 
     integer               :: i
 

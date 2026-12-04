@@ -335,7 +335,8 @@ subroutine HYMAP3_readvar_restart_ens(ftn, n, var, varname)
         if(HYMAP3_routing_struc(n)%catchment_active)then
            !ag(22Nov2026) Maintain global river-index restart ordering.
            var(i,m)=gtmp(m + &
-                (HYMAP3_routing_struc(n)%network%local2gl(i)-1)*LIS_rc%nensem(n))
+                (HYMAP3_routing_struc(n)%network%local2gl(i)-1)* &
+                LIS_rc%nensem(n))
         else
            ix = HYMAP3_routing_struc(n)%seqx(i)
            iy = HYMAP3_routing_struc(n)%seqy(i)

@@ -35,7 +35,9 @@ contains
     real, allocatable :: fproc(:)
     status=nf90_open(trim(filename),NF90_NOWRITE,nc)
     if(status/=nf90_noerr)then
-       ierr=1;message='Open vector domain: '//trim(nf90_strerror(status));return
+       ierr=1
+       message='Open vector domain: '//trim(nf90_strerror(status))
+       return
     endif
     call read_real('lon',lon)
     if(ierr/=0)goto 900
@@ -51,18 +53,26 @@ contains
     if(status==nf90_noerr)then
        status=nf90_get_var(nc,vid,next_global)
        if(status/=nf90_noerr)then
-          ierr=3;message='Read HYMAP_next_global: '//trim(nf90_strerror(status));goto 900
+          ierr=3
+          message='Read HYMAP_next_global: '//trim(nf90_strerror(status))
+          goto 900
        endif
     else
        status=nf90_inq_dimid(nc,'nproc',did)
        if(status/=nf90_noerr)then
-          ierr=4;message='Legacy vectors require nproc and HYMAP_next_global is absent';goto 900
+          ierr=4
+          message='Legacy vectors require nproc and HYMAP_next_global ' // &
+               'is absent'
+          goto 900
        endif
        status=nf90_inquire_dimension(nc,did,len=nproc)
        if(status/=nf90_noerr.or.nproc<1)then
-          ierr=5;message='Invalid legacy processor dimension';goto 900
+          ierr=5
+          message='Invalid legacy processor dimension'
+          goto 900
        endif
-       allocate(local_id(nriver),proc_id(nriver),next_id(nriver),next_proc(nriver), &
+       allocate(local_id(nriver),proc_id(nriver),next_id(nriver), &
+            next_proc(nriver), &
             delta(nproc),offset(nproc),fproc(nproc))
        call read_int('HYMAP_sindex',local_id)
        if(ierr/=0)goto 900
@@ -89,7 +99,9 @@ contains
        ! Use source-specific outlet flags, retaining valid 0/1 semantics.
        status=nf90_get_var(nc,vid,outlet)
        if(status/=nf90_noerr)then
-          ierr=6;message='Read HYMAP_outlet: '//trim(nf90_strerror(status));goto 900
+          ierr=6
+          message='Read HYMAP_outlet: '//trim(nf90_strerror(status))
+          goto 900
        endif
     else
        where(next_global==0)
@@ -140,7 +152,8 @@ contains
     end subroutine
   end subroutine HYMAP3_vector_load_graph
 
-  subroutine HYMAP3_vector_read_owned_real(filename,name,global_count,gid,values,ierr,message)
+  subroutine HYMAP3_vector_read_owned_real(filename,name,global_count,gid, &
+       values,ierr,message)
     !ag(23Nov2026) Preserve existing vector parameter names; select the
     ! locally owned elements in global-ID order, not in legacy proc order.
     character(*), intent(in) :: filename,name

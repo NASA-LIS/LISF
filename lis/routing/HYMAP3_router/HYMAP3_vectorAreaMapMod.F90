@@ -39,7 +39,8 @@ module HYMAP3_vectorAreaMapMod
      real(kind=8) :: max_link_distance_km=0.d0
   end type HYMAP3_vector_area_map_dec
 contains
-  subroutine HYMAP3_vector_local_drainage_area(uparea,next,localarea,ierr,message)
+  subroutine HYMAP3_vector_local_drainage_area(uparea,next,localarea,ierr, &
+       message)
     !ag(23Nov2026) For a tree-like, single-downstream river graph, subtract
     ! immediate upstream cumulative areas from the downstream cumulative
     ! area. The subtraction must NEVER be applied to cyclic/double-counted
@@ -84,7 +85,8 @@ contains
   end subroutine HYMAP3_vector_local_drainage_area
 
   subroutine HYMAP3_vector_allocate_area(lis_lon,lis_lat,lis_area_m2, &
-       vec_lon,vec_lat,local_area_m2,n_candidate,map,ierr,message,lis_active,max_distance_km)
+       vec_lon,vec_lat,local_area_m2,n_candidate,map,ierr,message,lis_active, &
+       max_distance_km)
     real, intent(in) :: lis_lon(:),lis_lat(:),vec_lon(:),vec_lat(:)
     real(kind=8), intent(in) :: lis_area_m2(:),local_area_m2(:)
     integer, intent(in) :: n_candidate
@@ -93,8 +95,10 @@ contains
     character(*), intent(out) :: message
     logical, intent(in), optional :: lis_active(:)
     real(kind=8), intent(in), optional :: max_distance_km
-    integer, allocatable :: eligible(:),closest(:,:),eid(:),rid(:),counts(:),cursor(:)
-    real(kind=8), allocatable :: d2(:,:),remaining_cell(:),remaining_reach(:), &
+    integer, allocatable :: eligible(:),closest(:,:),eid(:),rid(:), &
+         counts(:),cursor(:)
+    real(kind=8), allocatable :: d2(:,:),remaining_cell(:), &
+         remaining_reach(:), &
          accepted_area(:),dist(:),lis_xyz(:,:),reach_xyz(:,:)
     logical, allocatable :: use_reach(:)
     real, allocatable :: query_lon(:),query_lat(:)
@@ -114,7 +118,8 @@ contains
     if(present(max_distance_km))then
        if(.not.ieee_is_finite(max_distance_km).or.max_distance_km<=0.d0)then
           ierr=8
-          message='Maximum allowed mapping distance must be positive and finite'
+          message='Maximum allowed mapping distance must be positive ' // &
+               'and finite'
           return
        endif
     endif
@@ -141,7 +146,8 @@ contains
     map%target_area_m2=local_area_m2
     map%lis_assigned_m2=0.d0
     if(nv==0)then
-       allocate(map%row_start(nr+1),map%lis_id(0),map%reach_id(0),map%area_m2(0))
+       allocate(map%row_start(nr+1),map%lis_id(0),map%reach_id(0), &
+            map%area_m2(0))
        map%row_start=1
        return
     endif
@@ -238,16 +244,19 @@ contains
           if(remaining_cell(i)<=0.d0)cycle
           theta=dble(lis_lat(i))*rr
           angle=dble(lis_lon(i))*rr
-          lis_xyz(:,i)=(/cos(theta)*cos(angle),cos(theta)*sin(angle),sin(theta)/)
+          lis_xyz(:,i)=(/cos(theta)*cos(angle),cos(theta)*sin(angle), &
+               sin(theta)/)
        enddo
        do i=1,nr
           if(remaining_reach(i)<=0.d0)cycle
           theta=dble(vec_lat(i))*rr
           angle=dble(vec_lon(i))*rr
-          reach_xyz(:,i)=(/cos(theta)*cos(angle),cos(theta)*sin(angle),sin(theta)/)
+          reach_xyz(:,i)=(/cos(theta)*cos(angle),cos(theta)*sin(angle), &
+               sin(theta)/)
        enddo
        do reach=1,nr
-          do while(remaining_reach(reach)>max(1.d-6,1.d-8*local_area_m2(reach)))
+          do while(remaining_reach(reach)>max(1.d-6,1.d-8* &
+               local_area_m2(reach)))
              best=0
              best2=huge(1.d0)
              do cell=1,nl
@@ -299,7 +308,8 @@ contains
     do i=1,nr
        map%row_start(i+1)=map%row_start(i)+counts(i)
     enddo
-    allocate(map%lis_id(naccepted),map%reach_id(naccepted),map%area_m2(naccepted))
+    allocate(map%lis_id(naccepted),map%reach_id(naccepted), &
+         map%area_m2(naccepted))
     cursor=map%row_start(1:nr)
     do i=1,naccepted
        reach=rid(i)
@@ -364,7 +374,8 @@ contains
        if(abs(sum_reach(i)-map%target_area_m2(i))> &
             max(1.d-5,1.d-8*map%target_area_m2(i)))then
           ierr=6
-          write(message,'(a,i0)')'Allocated area differs from target at reach ',i
+          write(message,'(a,i0)') &
+               'Allocated area differs from target at reach ',i
           return
        endif
     enddo

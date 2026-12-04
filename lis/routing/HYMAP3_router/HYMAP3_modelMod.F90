@@ -53,11 +53,16 @@ contains
     real,    intent(inout) :: runoff0       !input runoff [mm.idt-1]
     real,    intent(inout) :: basflw0       !input baseflow [mm.idt-1]
     real,    intent(in)    :: grarea        !grid area [m2]
-    real,    intent(in)    :: basfdwi_ratio !deep water infiltration ratio from baseflow [-]
-    real,    intent(in)    :: roffdwi_ratio !deep water infiltration ratio from surface runoff [-]
-    real,    intent(out)   :: basfdwi       !deep water infiltration from baseflow [mm.idt-1]
-    real,    intent(out)   :: roffdwi       !deep water infiltration from surface runoff [mm.idt-1]
-    real,    intent(out)   :: runoff        !remaining total runoff floding to the river network [m3.idt-1]
+    real,    intent(in)    :: basfdwi_ratio !deep water infiltration ratio
+                                            ! from baseflow [-]
+    real,    intent(in)    :: roffdwi_ratio !deep water infiltration ratio
+                                            ! from surface runoff [-]
+    real,    intent(out)   :: basfdwi       !deep water infiltration from
+                                            ! baseflow [mm.idt-1]
+    real,    intent(out)   :: roffdwi       !deep water infiltration from
+                                            ! surface runoff [mm.idt-1]
+    real,    intent(out)   :: runoff        !remaining total runoff flooding
+                                            ! to the river network [m3.idt-1]
 
     roffdwi=runoff0*roffdwi_ratio
     runoff0=runoff0*(1.-max(0.,min(roffdwi_ratio,1.)))
@@ -90,12 +95,15 @@ contains
     real,    intent(in)    :: runoff0 !runoff   before linear reservoir [mm/s]
     real,    intent(in)    :: basflw0 !baseflow before linear reservoir [mm/s]
     real,    intent(in)    :: grarea  !grid area [m2]
-    real,    intent(in)    :: trnoff  !runoff   concentration time parameter [day]
-    real,    intent(in)    :: tbsflw  !baseflow concentration time parameter [day]
+    real,    intent(in)    :: trnoff  !runoff   concentration time
+                                      ! parameter [day]
+    real,    intent(in)    :: tbsflw  !baseflow concentration time
+                                      ! parameter [day]
     real,    intent(in)    :: cntime  !concentration time [s]
     real,    intent(inout) :: roffsto !runoff   reservoir storage [m3]
     real,    intent(inout) :: basfsto !baseflow reservoir storage [m3]
-    real,    intent(out)   :: runoff  !runoff+baseflow after  linear reservoir [m3/s]
+    real,    intent(out)   :: runoff  !runoff+baseflow after
+                                      ! linear reservoir [m3/s]
 
     real                   :: vroff, vbflw
     real                   :: qrun, qbas
@@ -151,11 +159,12 @@ contains
     ! ================================================
     real,    intent(in)  :: dt               !input time step length [s]
     real,    intent(in)  :: rmis             !missing data
-    real,    intent(in)  :: runoff0 !runoff          before linear reservoir [m3/s]
-    real,    intent(in)  :: basflw0 !baseflow        before linear reservoir [m3/s]
+    real,    intent(in)  :: runoff0 !runoff  before linear reservoir [m3/s]
+    real,    intent(in)  :: basflw0 !baseflow before linear reservoir [m3/s]
     real,    intent(out) :: roffsto !runoff   reservoir storage [m3]
     real,    intent(out) :: basfsto !baseflow reservoir storage [m3]
-    real,    intent(out) :: runoff  !runoff+baseflow after  linear reservoir [m3/s]
+    real,    intent(out) :: runoff  !runoff+baseflow after
+                                    ! linear reservoir [m3/s]
     ! ================================================
 
     if(runoff0/=rmis.and.basflw0/=rmis)then
@@ -216,7 +225,8 @@ contains
     ! ================================================
     implicit none
 
-    integer, intent(in)    :: nz           !number of stages in the sub-grid discretization
+    integer, intent(in)    :: nz           !number of stages in the sub-grid
+                                           ! discretization
     real,    intent(in)    :: grarea       !area of the grid [m2]
     real,    intent(in)    :: rivlen       !channel length [m]
     real,    intent(in)    :: rivwth       !river width [m]
@@ -325,7 +335,8 @@ contains
     real,    intent(in)  :: rivlen      !river length [m]
     real,    intent(in)  :: manval      !maning coefficient for rivers
     real,    intent(in)  :: slpmin      !minimum slope
-    real,    intent(out) :: rivout      !outflow from the floodplain reservoir [m3/s]
+    real,    intent(out) :: rivout      !outflow from the floodplain
+                                        ! reservoir [m3/s]
     real,    intent(out) :: rivvel      !velocity [m/s]
     real,    intent(out) :: sfcelv      !water surface elevation
 
@@ -377,34 +388,44 @@ contains
 
     real*8,  intent(in)  :: time         !current time [year]
     integer, intent(in)  :: ic
-    integer, intent(in)  :: flowid          !identifies river (1) and floodplain (2) dynamics
-    real,    intent(in)  :: slpmax          !maximum slope allowed [m/m]
-    real,    intent(in)  :: bckslpmax       !maximum backwater slope allowed [m/m]
-    real,    intent(in)  :: refout          !reference outflow - only applied to floodplain
+    integer, intent(in)  :: flowid       !identifies river (1) and
+                                         ! floodplain (2) dynamics
+    real,    intent(in)  :: slpmax       !maximum slope allowed [m/m]
+    real,    intent(in)  :: bckslpmax    !maximum backwater slope allowed [m/m]
+    real,    intent(in)  :: refout       !reference outflow - only applied to
+                                         ! floodplain
     integer, intent(in)  :: outlet          !outlet flag: 0 - river; 1 - ocean
     real,    intent(in)  :: dt              !time step length [sec]
     real,    intent(in)  :: rivelv          !river/floodplain bed elevation [m]
-    real,    intent(in)  :: rivelv_down     !downstream river/floodplain bed elevation [m]
+    real,    intent(in)  :: rivelv_down     !downstream river/floodplain bed
+                                            ! elevation [m]
     real,    intent(in)  :: elevtn          !surface elevation [m]
     real,    intent(in)  :: nxtdst          !distance to next grid [m]
     real,    intent(in)  :: rivwth          !river/floodplain width [m]
     real,    intent(in)  :: rivsto          !river/floodplain storage [m3]
-    real,    intent(in)  :: rivsto_down     !downstream river/floodplain storage [m3]
+    real,    intent(in)  :: rivsto_down     !downstream river/floodplain
+                                            ! storage [m3]
     real,    intent(in)  :: rivdph          !river/floodplain depth [m]
-    real,    intent(in)  :: rivdph_down     !dowstream river/floodplain depth [m]
+    real,    intent(in)  :: rivdph_down     !downstream river/floodplain
+                                            ! depth [m]
     real,    intent(in)  :: rivlen          !river/floodplain length [m]
-    real,    intent(in)  :: manval          !manning coefficient for river/floodplain
+    real,    intent(in)  :: manval          !manning coefficient for
+                                            ! river/floodplain
     real,    intent(in)  :: grv             !gravity [m/s2]
-    real,    intent(out) :: rivout          !river/floodplain outflow  [m3/s]
-    real,    intent(out) :: rivvel          !river/floodplain flow velocity [m/s]
+    real,    intent(out) :: rivout          !river/floodplain outflow [m3/s]
+    real,    intent(out) :: rivvel          !river/floodplain flow
+                                            ! velocity [m/s]
     real,    intent(out) :: sfcelv          !water surface elevation
     real,    intent(out) :: rivout_pre      !previous outflow [m3/s]
     real,    intent(out) :: rivdph_pre      !previous river depth [m]
-    real,    intent(in)  :: rivdph_pre_down !previous downstream river depth [m]
+    real,    intent(in)  :: rivdph_pre_down !previous downstream river
+                                            ! depth [m]
 
     real                 :: sfcelv_down     !downstream water surface elevation
-    real                 :: sfcelv_pre      !previous step water surface elevation (t-1) [m]
-    real                 :: sfcelv_pre_down !previous step downstream water surface elevation (t-1) [m]
+    real                 :: sfcelv_pre      !previous step water surface
+                                            ! elevation (t-1) [m]
+    real                 :: sfcelv_pre_down !previous step downstream water
+                                            ! surface elevation (t-1) [m]
     real                 :: avgslp, darea
     real                 :: dflw,dout_pre,dflw_pre,dflw_imp
     real                 :: slpmax1
@@ -511,60 +532,100 @@ contains
 
     integer,  intent(in)   :: ic
     real*8,   intent(in)   :: time
-    integer, intent(in)    :: outlet          !outlet flag: 0 - river; 1 - ocean
-    real,    intent(in)    :: dt              !time step length [sec]
-    real,    intent(in)    :: elevtn          !surface elevation [m]
-    real,    intent(in)    :: nxtdst          !distance to next grid [m]
-    real,    intent(in)    :: rivlen          !river/floodplain length [m]
-    real,    intent(in)    :: grv             !gravity [m/s2]
-    real,    intent(in)    :: rivelv          !river/floodplain bed elevation [m]
-    real,    intent(in)    :: rivelv_down     !downstream river/floodplain bed elevation [m]
+    integer, intent(in)    :: outlet        !outlet flag: 0 - river; 1 - ocean
+    real,    intent(in)    :: dt            !time step length [sec]
+    real,    intent(in)    :: elevtn        !surface elevation [m]
+    real,    intent(in)    :: nxtdst        !distance to next grid [m]
+    real,    intent(in)    :: rivlen        !river/floodplain length [m]
+    real,    intent(in)    :: grv           !gravity [m/s2]
+    real,    intent(in)    :: rivelv        !river/floodplain bed elevation [m]
+    real,    intent(in)    :: rivelv_down   !downstream river/floodplain
+                                            ! bed elevation [m]
     real,    intent(in)    :: rivwth          !river/floodplain width [m]
     real,    intent(in)    :: rivsto          !river/floodplain storage [m3]
-    real,    intent(in)    :: rivsto_down     !downstream river/floodplain storage [m3]
+    real,    intent(in)    :: rivsto_down     !downstream river/floodplain
+                                              ! storage [m3]
     real,    intent(in)    :: rivdph          !river/floodplain depth [m]
-    real,    intent(in)    :: rivdph_down     !dowstream river/floodplain depth [m]
-    real,    intent(in)    :: rivdph_pre_down !previous downstream river depth [m]
-    real,    intent(in)    :: rivman          !manning coefficient for river/floodplain
-    real,    intent(in)    :: fldelv          !river/floodplain bed elevation [m]
-    real,    intent(in)    :: fldelv_down     !downstream river/floodplain bed elevation [m]
+    real,    intent(in)    :: rivdph_down     !downstream river/floodplain
+                                              ! depth [m]
+    real,    intent(in)    :: rivdph_pre_down !previous downstream river
+                                              ! depth [m]
+    real,    intent(in)    :: rivman          !manning coefficient for
+                                              ! river/floodplain
+    real,    intent(in)    :: fldelv          !river/floodplain bed
+                                              ! elevation [m]
+    real,    intent(in)    :: fldelv_down     !downstream river/floodplain
+                                              ! bed elevation [m]
     real,    intent(in)    :: fldwth          !river/floodplain width [m]
     real,    intent(in)    :: fldsto          !river/floodplain storage [m3]
-    real,    intent(in)    :: fldsto_down     !downstream river/floodplain storage [m3]
+    real,    intent(in)    :: fldsto_down     !downstream river/floodplain
+                                              ! storage [m3]
     real,    intent(in)    :: flddph          !river/floodplain depth [m]
-    real,    intent(in)    :: flddph_down     !dowstream river/floodplain depth [m]
-    real,    intent(in)    :: flddph_pre_down !previous downstream river depth [m]
-    real,    intent(in)    :: fldman          !manning coefficient for river/floodplain
+    real,    intent(in)    :: flddph_down     !downstream river/floodplain
+                                              ! depth [m]
+    real,    intent(in)    :: flddph_pre_down !previous downstream river
+                                              ! depth [m]
+    real,    intent(in)    :: fldman          !manning coefficient for
+                                              ! river/floodplain
     real,    intent(out)   :: rivout          !river/floodplain outflow  [m3/s]
-    real,    intent(out)   :: rivvel          !river/floodplain flow velocity [m/s]
+    real,    intent(out)   :: rivvel          !river/floodplain flow
+                                              ! velocity [m/s]
     real,    intent(out)   :: rivsfcelv       !river water surface elevation
     real,    intent(inout) :: rivout_pre      !previous outflow [m3/s]
     real,    intent(out)   :: rivdph_pre      !previous river depth [m]
     real,    intent(out)   :: fldout          !river/floodplain outflow  [m3/s]
-    real,    intent(out)   :: fldvel          !river/floodplain flow velocity [m/s]
-    real,    intent(out)   :: fldsfcelv       !floodplain water surface elevation
+    real,    intent(out)   :: fldvel          !river/floodplain flow
+                                              ! velocity [m/s]
+    real,    intent(out)   :: fldsfcelv       !floodplain water surface
+                                              ! elevation
     real,    intent(inout) :: fldout_pre      !previous outflow [m3/s]
     real,    intent(out)   :: flddph_pre      !previous river depth [m]
 
-    real                   :: rivsfcelv_down  !downstream water surface elevation [m]
-    real                   :: fldsfcelv_down  !downstream water surface elevation [m]
-    real                   :: avgelv          !weighted average river/floodplain bed elevation [m]
-    real                   :: avgelv_down     !weighted average downstream river/floodplain bed elevation [m]
-    real                   :: avgwth          !weighted average river/floodplain width [m]
-    real                   :: avgdph          !weighted average river/floodplain depth [m]
-    real                   :: avgdph_down     !weighted average dowstream river/floodplain depth [m]
-    real                   :: avgdph_pre_down !weighted average previous downstream river depth [m]
-    real                   :: avgman          !weighted average manning coefficient for river/floodplain
-    real                   :: totsto          !total water storage in river and floodplain [m3]
-    real                   :: totsto_down     !total water storage in downstream river and floodplain [m3]
-    real                   :: avgout          !weighted average river/floodplain outflow  [m3/s]
-    real                   :: avgvel          !weighted average river/floodplain flow velocity [m/s]
-    real                   :: avgsfcelv       !weighted average river water surface elevation
-    real                   :: avgout_pre      !weighted average previous outflow [m3/s]
-    real                   :: avgdph_pre      !weighted average previous river depth [m]
-    real                   :: avgsfcelv_down     !weighted average downstream water surface elevation
-    real                   :: avgsfcelv_pre      !weighted average previous step water surface elevation (t-1) [m]
-    real                   :: avgsfcelv_pre_down !weighted average previous step downstream water surface elevation (t-1) [m]
+    real                   :: rivsfcelv_down  !downstream water surface
+                                              ! elevation [m]
+    real                   :: fldsfcelv_down  !downstream water surface
+                                              ! elevation [m]
+    real                   :: avgelv          !weighted average
+                                              ! river/floodplain bed
+                                              ! elevation [m]
+    real                   :: avgelv_down     !weighted average downstream
+                                              ! river/floodplain bed
+                                              ! elevation [m]
+    real                   :: avgwth          !weighted average
+                                              ! river/floodplain width [m]
+    real                   :: avgdph          !weighted average
+                                              ! river/floodplain depth [m]
+    real                   :: avgdph_down     !weighted average downstream
+                                              ! river/floodplain depth [m]
+    real                   :: avgdph_pre_down !weighted average previous
+                                              ! downstream river depth [m]
+    real                   :: avgman          !weighted average manning
+                                              ! coefficient for
+                                              ! river/floodplain
+    real                   :: totsto          !total water storage in river
+                                              ! and floodplain [m3]
+    real                   :: totsto_down     !total water storage in
+                                              ! downstream river and
+                                              ! floodplain [m3]
+    real                   :: avgout          !weighted average
+                                              ! river/floodplain outflow [m3/s]
+    real                   :: avgvel          !weighted average
+                                              ! river/floodplain flow
+                                              ! velocity [m/s]
+    real                   :: avgsfcelv       !weighted average river water
+                                              ! surface elevation
+    real                   :: avgout_pre      !weighted average previous
+                                              ! outflow [m3/s]
+    real                   :: avgdph_pre      !weighted average previous river
+                                              ! depth [m]
+    real                   :: avgsfcelv_down     !weighted average downstream
+                                                 ! water surface elevation
+    real                   :: avgsfcelv_pre      !weighted average previous
+                                                 ! step water surface
+                                                 ! elevation (t-1) [m]
+    real                   :: avgsfcelv_pre_down !weighted average previous
+                                                 ! step downstream water
+                                                 ! surface elevation (t-1) [m]
     real                   :: rivslp,fldslp,avgslp, darea
     real                   :: dflw,dout_pre,dflw_pre,dflw_imp
 
@@ -729,7 +790,8 @@ contains
     real,    intent(in)  ::  fldout      ! floodplain outflow    [m3/s]
     real,    intent(in)  ::  rivinf      !river inflow         [m3/s]
     real,    intent(in)  ::  fldinf      !floodplain inflow    [m3/s]
-    real,    intent(out) ::  rivsto      !river storage of current time step       [m3]
+    real,    intent(out) ::  rivsto      !river storage of current time
+                                         ! step [m3]
     real,    intent(out) ::  fldsto      !flood plain storage [m3]
     ! ================================================
 
@@ -752,7 +814,8 @@ contains
     real,    intent(in)  :: nxtdst !distance to next grid [m]
     real,    intent(in)  :: rivdph !depth [m]
     real,    intent(in)  :: grv    !gravity accerelation [m/s2]
-    real,    intent(in)  :: zcadp  !alfa coefficient for adaptative time step as described in Bates et al., (2010) [-]
+    real,    intent(in)  :: zcadp  !alfa coefficient for adaptative time step
+                                   ! as described in Bates et al., (2010) [-]
     real,    intent(out) :: dt     !adaptative time step length [sec]
     integer, intent(out) :: nt     !number of time steps
 
@@ -803,12 +866,15 @@ contains
     real,    intent(in)    ::  grarea   !area of the grid [m2]
     real,    intent(in)    ::  fldare   !floodplain surface area [m2]
     real,    intent(in)    ::  rivare   !river surface  area     [m2]
-    real,    intent(in)    ::  evpdif   !max. evaporation from floodplains [kg m-2 s-1]
+    real,    intent(in)    ::  evpdif   !max. evaporation from
+                                        ! floodplains [kg m-2 s-1]
     real,    intent(inout) ::  fldsto   !floodplain storage   [m3]
     real,    intent(inout) ::  rivsto   !river storage        [m3]
-    real,    intent(out)   ::  evpout   !effective evaporation from floodplains [kg m-2 s-1]
+    real,    intent(out)   ::  evpout   !effective evaporation from
+                                        ! floodplains [kg m-2 s-1]
 
-    real                   ::  devapriv,devapfld !evaporation from river and floodplains [m3  s-1]
+    real                   ::  devapriv,devapfld !evaporation from river and
+                                                 ! floodplains [m3  s-1]
     real                   ::  dfldare           !floodplain surface area [m2]
   ! ================================================
     dfldare=max(0.0,fldare-rivare)
@@ -829,7 +895,9 @@ contains
     implicit none
 
     integer, intent(in)  :: nz
-    real*8,  intent(in)  :: elevtn,fldhgt(nz),elv,rivelv !elevation/height are converted to integers [mm]
+    real*8,  intent(in)  :: elevtn,fldhgt(nz),elv,rivelv !elevation/height
+                                                         ! are converted to
+                                                         ! integers [mm]
     real*8,    intent(in)  :: fldstomax(nz),grarea,rivstomax,rivlen,rivwth
     real*8,    intent(out) :: vol
 
@@ -962,7 +1030,8 @@ contains
     ! ================================================
     implicit none
 
-    integer, intent(in)    :: nz           !number of stages in the sub-grid discretization
+    integer, intent(in)    :: nz           !number of stages in the sub-grid
+                                           ! discretization
     real,    intent(in)    :: grarea       !area of the grid [m2]
     real,    intent(in)    :: rivlen       !channel length [m]
     real,    intent(in)    :: rivwth       !river width [m]
@@ -972,8 +1041,12 @@ contains
     real,    intent(in)    :: rivare       !river surface area [m2]
     real,    intent(in)    :: levhgt       !levee height [m]
     real,    intent(in)    :: levstomax    !maximum levee water storage [m3]
-    real,    intent(in)    :: fldonlystomax(nz)!maximum floodplain-only storage - excludes river storage [m3]
-    real,    intent(in)    :: fldstoatlev  !floodplain-only storage at levee elevation - excludes river storage [m3]
+    real,    intent(in)    :: fldonlystomax(nz)!maximum floodplain-only
+                                               ! storage - excludes river
+                                               ! storage [m3]
+    real,    intent(in)    :: fldstoatlev  !floodplain-only storage at levee
+                                           ! elevation - excludes river
+                                           ! storage [m3]
     real,    intent(in)    :: elevtn       !grid elevation [m]
     real,    intent(inout) :: rivsto       !river storage [m3]
     real,    intent(inout) :: fldsto       !flood plain storage [m3]

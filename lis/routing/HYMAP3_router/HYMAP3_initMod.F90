@@ -24,7 +24,8 @@ contains
     integer, intent(in)  :: nx             !number of grids in horizontal
     integer, intent(in)  :: ny             !number of grids in vertical
     integer, intent(in)  :: nz             !number of array layers
-    integer, intent(in)  :: nseqall        !length of 1D sequnece for river and mouth
+    integer, intent(in)  :: nseqall        !length of 1D sequence for river
+                                           ! and mouth
     integer, intent(in)  :: imis           !integer undefined value
     integer, intent(in)  :: seqx(nseqall)  !1D sequence horizontal
     integer, intent(in)  :: seqy(nseqall)  !1D sequence vertical
@@ -50,7 +51,8 @@ contains
     integer, intent(in)  :: nx             !number of grids in horizontal
     integer, intent(in)  :: ny             !number of grids in vertical
     integer, intent(in)  :: nz             !number of array layers
-    integer, intent(in)  :: nseqall        !length of 1D sequnece for river and mouth
+    integer, intent(in)  :: nseqall        !length of 1D sequence for river
+                                           ! and mouth
     integer, intent(in)  :: imis           !integer undefined value
     integer, intent(in)  :: seqx(nseqall)  !1D sequence horizontal
     integer, intent(in)  :: seqy(nseqall)  !1D sequence vertical
@@ -81,9 +83,11 @@ contains
     integer, intent(in)  ::  offx
     integer, intent(in)  ::  offy
     integer, intent(in)  ::  imis              !integer undefined value
-    integer, intent(in)  ::  nextx(nxg,nyg)      !point downstream horizontal
-    integer, intent(in)  ::  mask(nx,ny)       !mask limiting modeled region (0: out; >=1: in)
-    integer, intent(out) ::  nseqall           !length of 1D sequnece for river and mouth
+    integer, intent(in)  ::  nextx(nxg,nyg)    !point downstream horizontal
+    integer, intent(in)  ::  mask(nx,ny)       !mask limiting modeled region
+                                               ! (0: out; >=1: in)
+    integer, intent(out) ::  nseqall           !length of 1D sequence for
+                                               ! river and mouth
 
     integer              ::  ix,iy
     integer              ::  ix1,iy1
@@ -118,11 +122,13 @@ contains
     integer, intent(in)   :: nyg
     integer, intent(in)   :: offx
     integer, intent(in)   :: offy
-    integer, intent(in)   :: nseqall        !length of 1D sequnece for river and mouth
+    integer, intent(in)   :: nseqall        !length of 1D sequnece for river
+                                            ! and mouth
     integer, intent(in)   :: imis           !integer undefined value
     integer, intent(in)   :: nextx(nxg,nyg)   !point downstream horizontal
     integer, intent(in)   :: nexty(nxg,nyg)   !point downstream vertical
-    integer, intent(in)   :: mask(nxg,nyg)    !mask limiting modeled region (0: out; >=1: in)
+    integer, intent(in)   :: mask(nxg,nyg)    !mask limiting modeled region
+                                              ! (0: out; >=1: in)
     integer, intent(in)  :: sindex(nxg,nyg)    !2-D sequence index
     integer, intent(out)  :: outlet(nseqall) !outlet flag: 0 - river; 1 - ocean
     integer, intent(out)  :: seqx(nseqall)   !1D sequence horizontal
@@ -187,7 +193,8 @@ contains
     integer, intent(in)   :: imis           !integer undefined value
     integer, intent(in)   :: nextx(nxg,nyg)   !point downstream horizontal
     integer, intent(in)   :: nexty(nxg,nyg)   !point downstream vertical
-    integer, intent(in)   :: mask(nxg,nyg)    !mask limiting modeled region (0: out; >=1: in)
+    integer, intent(in)   :: mask(nxg,nyg)    !mask limiting modeled region
+                                              ! (0: out; >=1: in)
     integer, intent(out)  :: sindex(nxg,nyg)    !2-D sequence index
     integer, intent(out)  :: outlet(nseqall) !outlet flag: 0 - river; 1 - ocean
     integer, intent(out)  :: next(nseqall)   !downstream grid cell
@@ -242,12 +249,14 @@ contains
        next(i)=0
        nboundary=nboundary+1
        if(nboundary<=10)then
-          write(LIS_logunit,*) '[WARN] HYMAP3 downstream outside routing mask:',&
+          write(LIS_logunit,*) &
+               '[WARN] HYMAP3 downstream outside routing mask:',&
                ' cell=',ix,iy,' downstream=',jx,jy
        endif
     enddo
     if(nboundary>0)then
-       write(LIS_logunit,*) '[WARN] HYMAP3 additional domain-boundary outlets:',&
+       write(LIS_logunit,*) &
+            '[WARN] HYMAP3 additional domain-boundary outlets:',&
             nboundary
        write(LIS_logunit,*) '[WARN] Review mask and downstream topology;',&
             ' these are not necessarily ocean outlets'
@@ -269,19 +278,26 @@ contains
 
     implicit none
 
-    integer, intent(in)  :: nz                   !number of stages in the sub-grid discretization
-    integer, intent(in)  :: nseqall               !length of 1D sequnece for river and mouth
+    integer, intent(in)  :: nz                   !number of stages in the
+                                                 ! sub-grid discretization
+    integer, intent(in)  :: nseqall              !length of 1D sequnece for
+                                                 ! river and mouth
     real,    intent(in)  :: areamat(nseqall)      !area of the grid [m^2]
     real,    intent(in)  :: rivlen(nseqall)       !channel length [m]
     real,    intent(in)  :: rivwth(nseqall)       !river width [m]
     real,    intent(in)  :: fldhgt(nseqall,nz)    !floodplain height
     real,    intent(in)  :: rivstomax(nseqall)    !maximum river storage [m3]
     real,    intent(in)  :: levhgt(nseqall)       !levee height [m]
-    real,    intent(out) :: fldstomax(nseqall,nz) !maximum floodplain storage [m3]
+    real,    intent(out) :: fldstomax(nseqall,nz) !maximum floodplain
+                                                  ! storage [m3]
     real,    intent(out) :: fldgrd(nseqall,nz)    !floodplain gradient [-]
     real,    intent(out) :: rivare(nseqall)
-    real,    intent(out) :: fldonlystomax(nseqall,nz) !maximum floodplain-only storage - excludes river storage [m3]
-    real,    intent(out) :: fldstoatlev(nseqall)  !isolated floodplain storage at levee elevation - excludes river storage [m3]
+    real,    intent(out) :: fldonlystomax(nseqall,nz) !maximum floodplain-only
+                                                      ! storage - excludes
+                                                     ! river storage [m3]
+    real,    intent(out) :: fldstoatlev(nseqall)  !isolated floodplain storage
+                                                  ! at levee elevation -
+                                                  ! excludes river storage [m3]
 
     integer              :: iseq, i
     real                 :: stonow

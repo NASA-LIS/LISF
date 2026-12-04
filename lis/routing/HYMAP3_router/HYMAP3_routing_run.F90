@@ -212,12 +212,14 @@ subroutine HYMAP3_routing_run(n)
         call ESMF_StateGet(LIS_runoff_state(n),"Total Evapotranspiration",&
              evapotranspiration_field, rc=status)
         call LIS_verify(status, &
-             "HYMAP3_routing_run: ESMF_StateGet failed for Total Evapotranspiration")
+             "HYMAP3_routing_run: ESMF_StateGet failed for Total " // &
+             "Evapotranspiration")
 
         call ESMF_FieldGet(evapotranspiration_field,localDE=0,&
              farrayPtr=evapotranspiration_t,rc=status)
         call LIS_verify(status, &
-             "HYMAP3_routing_run: ESMF_FieldGet failed for Total Evapotranspiration")
+             "HYMAP3_routing_run: ESMF_FieldGet failed for Total " // &
+             "Evapotranspiration")
 
         call LIS_tile2grid(n,tmpet,evapotranspiration_t)
 
@@ -358,7 +360,8 @@ subroutine HYMAP3_routing_run(n)
            if(.not.HYMAP3_routing_struc(n)%catchment_active) &
                 call HYMAP3_catchment_transfer_runoff(n,m,tmpr,tmpb)
            if(HYMAP3_routing_struc(n)%vecflag==1)then
-              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff,baseflow)
+              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff, &
+                   baseflow)
            else
 
            call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),1,&
@@ -375,11 +378,13 @@ subroutine HYMAP3_routing_run(n)
 
          !bias correct runoff fields
            if(HYMAP3_routing_struc(n)%rbiasflag>0)then
-             where(HYMAP3_routing_struc(n)%rbias_ratio/=HYMAP3_routing_struc(n)%imis.and.&
-               surface_runoff/=HYMAP3_routing_struc(n)%imis)
-               surface_runoff=surface_runoff*HYMAP3_routing_struc(n)%rbias_ratio
-               baseflow=baseflow*HYMAP3_routing_struc(n)%rbias_ratio
-             end where
+              where(HYMAP3_routing_struc(n)%rbias_ratio/= &
+                   HYMAP3_routing_struc(n)%imis.and.&
+                   surface_runoff/=HYMAP3_routing_struc(n)%imis)
+                 surface_runoff=surface_runoff* &
+                      HYMAP3_routing_struc(n)%rbias_ratio
+                 baseflow=baseflow*HYMAP3_routing_struc(n)%rbias_ratio
+              end where
            endif
 
            call HYMAP3_model(n,real(HYMAP3_routing_struc(n)%imis),&
@@ -480,43 +485,62 @@ subroutine HYMAP3_routing_run(n)
 ! The following calls are done because the vector size in LIS and HYMAP
 ! are different (and because the LIS I/O system is being leveraged for
 ! output
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%rivsto(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%rivsto(:,m),&
                 rivsto_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%rivdph(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%rivdph(:,m),&
                 rivdph_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%rivvel(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%rivvel(:,m),&
                 rivvel_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%rivout(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%rivout(:,m),&
                 rivout_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%evpout(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%evpout(:,m),&
                 evpout_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%fldout(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%fldout(:,m),&
                 fldout_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%fldsto(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%fldsto(:,m),&
                 fldsto_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%flddph(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%flddph(:,m),&
                 flddph_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%fldvel(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%fldvel(:,m),&
                 fldvel_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%fldfrc(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%fldfrc(:,m),&
                 fldfrc_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%fldare(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%fldare(:,m),&
                 fldare_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%sfcelv(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%sfcelv(:,m),&
                 sfcelv_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%rnfsto(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%rnfsto(:,m),&
                 rnfsto_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%bsfsto(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%bsfsto(:,m),&
                 bsfsto_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%rnfdwi(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%rnfdwi(:,m),&
                 rnfdwi_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%bsfdwi(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%bsfdwi(:,m),&
                 bsfdwi_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%surfws(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%surfws(:,m),&
                 surfws_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%ewat(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%ewat(:,m),&
                 ewat_lvec)
-           call HYMAP3_grid2tile_dispatch(n,m,HYMAP3_routing_struc(n)%edif(:,m),&
+           call HYMAP3_grid2tile_dispatch(n,m, &
+                HYMAP3_routing_struc(n)%edif(:,m),&
                 edif_lvec)
            !ag(27Apr2020)
            if(HYMAP3_routing_struc(n)%flowtype==4)then
@@ -565,19 +589,22 @@ subroutine HYMAP3_routing_run(n)
            if(.not.HYMAP3_routing_struc(n)%catchment_active) &
                 call HYMAP3_catchment_transfer_runoff(n,1,tmpr,tmpb)
            if(HYMAP3_routing_struc(n)%vecflag==1)then
-              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff,baseflow)
+              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff, &
+                   baseflow)
            else
 
-           call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),1,&
-                HYMAP3_routing_struc(n)%nseqall,&
-                HYMAP3_routing_struc(n)%imis,&
-                HYMAP3_routing_struc(n)%seqx,&
-                HYMAP3_routing_struc(n)%seqy,tmpr,surface_runoff)
-           call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),1,&
-                HYMAP3_routing_struc(n)%nseqall,&
-                HYMAP3_routing_struc(n)%imis,&
-                HYMAP3_routing_struc(n)%seqx,&
-                HYMAP3_routing_struc(n)%seqy,tmpb,baseflow)
+              call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),&
+                   1,&
+                   HYMAP3_routing_struc(n)%nseqall,&
+                   HYMAP3_routing_struc(n)%imis,&
+                   HYMAP3_routing_struc(n)%seqx,&
+                   HYMAP3_routing_struc(n)%seqy,tmpr,surface_runoff)
+              call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),&
+                   1,&
+                   HYMAP3_routing_struc(n)%nseqall,&
+                   HYMAP3_routing_struc(n)%imis,&
+                   HYMAP3_routing_struc(n)%seqx,&
+                   HYMAP3_routing_struc(n)%seqy,tmpb,baseflow)
            endif
         else
 
@@ -586,30 +613,34 @@ subroutine HYMAP3_routing_run(n)
            if(.not.HYMAP3_routing_struc(n)%catchment_active) &
                 call HYMAP3_catchment_transfer_runoff(n,1,tmpr,tmpb)
            if(HYMAP3_routing_struc(n)%vecflag==1)then
-              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff,baseflow)
+              call HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,surface_runoff, &
+                   baseflow)
            else
 
-           call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),1,&
-                HYMAP3_routing_struc(n)%nseqall,&
-                HYMAP3_routing_struc(n)%imis,&
-                HYMAP3_routing_struc(n)%seqx,&
-                HYMAP3_routing_struc(n)%seqy,tmpr,surface_runoff)
-           call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),1,&
-                HYMAP3_routing_struc(n)%nseqall,&
-                HYMAP3_routing_struc(n)%imis,&
-                HYMAP3_routing_struc(n)%seqx,&
-                HYMAP3_routing_struc(n)%seqy,tmpb,baseflow)
+              call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),&
+                   1,&
+                   HYMAP3_routing_struc(n)%nseqall,&
+                   HYMAP3_routing_struc(n)%imis,&
+                   HYMAP3_routing_struc(n)%seqx,&
+                   HYMAP3_routing_struc(n)%seqy,tmpr,surface_runoff)
+              call HYMAP3_grid2vector_dispatch(n,LIS_rc%lnc(n),LIS_rc%lnr(n),&
+                   1,&
+                   HYMAP3_routing_struc(n)%nseqall,&
+                   HYMAP3_routing_struc(n)%imis,&
+                   HYMAP3_routing_struc(n)%seqx,&
+                   HYMAP3_routing_struc(n)%seqy,tmpb,baseflow)
            endif
 
         endif
 
         !bias correct runoff fields
         if(HYMAP3_routing_struc(n)%rbiasflag==1)then
-          where(HYMAP3_routing_struc(n)%rbias_ratio/=HYMAP3_routing_struc(n)%imis.and.&
-            surface_runoff/=HYMAP3_routing_struc(n)%imis)
-            surface_runoff=surface_runoff*HYMAP3_routing_struc(n)%rbias_ratio
-            baseflow=baseflow*HYMAP3_routing_struc(n)%rbias_ratio
-          end where
+           where(HYMAP3_routing_struc(n)%rbias_ratio/= &
+                HYMAP3_routing_struc(n)%imis.and.&
+                surface_runoff/=HYMAP3_routing_struc(n)%imis)
+              surface_runoff=surface_runoff*HYMAP3_routing_struc(n)%rbias_ratio
+              baseflow=baseflow*HYMAP3_routing_struc(n)%rbias_ratio
+           end where
         endif
 
         call HYMAP3_model(n,real(HYMAP3_routing_struc(n)%imis),&
@@ -692,7 +723,6 @@ subroutine HYMAP3_routing_run(n)
              HYMAP3_routing_struc(n)%drslp,&
              HYMAP3_routing_struc(n)%drtotlgh,&
              HYMAP3_routing_struc(n)%drnoutlet,&
-             !HYMAP3_routing_struc(n)%droutlet,&
              HYMAP3_routing_struc(n)%drstomax,&
              HYMAP3_routing_struc(n)%drout,&
              HYMAP3_routing_struc(n)%drsto,&
@@ -712,49 +742,70 @@ subroutine HYMAP3_routing_run(n)
 ! are different (and because the LIS I/O system is being leveraged for
 ! output
 
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%rivsto(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%rivsto(:,1),&
              rivsto_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%rivdph(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%rivdph(:,1),&
              rivdph_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%rivvel(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%rivvel(:,1),&
              rivvel_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%rivout(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%rivout(:,1),&
              rivout_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%evpout(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%evpout(:,1),&
              evpout_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%fldout(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%fldout(:,1),&
              fldout_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%fldsto(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%fldsto(:,1),&
              fldsto_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%flddph(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%flddph(:,1),&
              flddph_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%fldvel(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%fldvel(:,1),&
              fldvel_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%fldfrc(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%fldfrc(:,1),&
              fldfrc_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%fldare(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%fldare(:,1),&
              fldare_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%sfcelv(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%sfcelv(:,1),&
              sfcelv_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%rnfsto(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%rnfsto(:,1),&
              rnfsto_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%bsfsto(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%bsfsto(:,1),&
              bsfsto_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%rnfdwi(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%rnfdwi(:,1),&
              rnfdwi_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%bsfdwi(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%bsfdwi(:,1),&
              bsfdwi_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%surfws(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%surfws(:,1),&
              surfws_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%ewat(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%ewat(:,1),&
              ewat_lvec)
-        call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%edif(:,1),&
+        call HYMAP3_grid2tile_dispatch(n,1, &
+             HYMAP3_routing_struc(n)%edif(:,1),&
              edif_lvec)
         !ag(27Apr2020)
         if(HYMAP3_routing_struc(n)%flowtype==4)then
-           call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%drsto(:,1),&
+           call HYMAP3_grid2tile_dispatch(n,1, &
+                HYMAP3_routing_struc(n)%drsto(:,1),&
                 drsto_lvec)
-           call HYMAP3_grid2tile_dispatch(n,1,HYMAP3_routing_struc(n)%drout(:,1),&
+           call HYMAP3_grid2tile_dispatch(n,1, &
+                HYMAP3_routing_struc(n)%drout(:,1),&
                 drout_lvec)
         endif
         !ag (12Sep2019)
@@ -815,7 +866,8 @@ subroutine HYMAP3_routing_run(n)
            call ESMF_StateGet(LIS_runoff_state(n),"Flooded Fraction", &
                 fldfrc_field, rc=status)
            call LIS_verify(status, &
-                "HYMAP3_routing_run: ESMF_StateGet failed for Flooded Fraction")
+                "HYMAP3_routing_run: ESMF_StateGet failed for Flooded " // &
+                "Fraction")
 
            call ESMF_FieldGet(fldfrc_field,localDE=0, &
                 farrayPtr=fldfrctmp_lvec,rc=status)
@@ -1002,7 +1054,8 @@ end subroutine HYMAP3_grid2tile
 
 !ag(22Nov2026) The original grid->vector is preserved for LIS rectangles.
 ! Catchment ownership uses the same precomputed global-ID map as routing MPI.
-subroutine HYMAP3_grid2vector_dispatch(n,nx,ny,nz,nseq,imis,seqx,seqy,grid,vector)
+subroutine HYMAP3_grid2vector_dispatch(n,nx,ny,nz,nseq,imis,seqx,seqy,grid, &
+     vector)
   use HYMAP3_initMod, only: HYMAP3_grid2vector
   use HYMAP3_routingMod
   implicit none
@@ -1052,7 +1105,8 @@ end subroutine HYMAP3_grid2tile_dispatch
 
 !ag(22Nov2026) Preserve the existing vector-to-grid conversion for
 ! rectangular routing, but reverse-transfer catchment states to LIS cells.
-subroutine HYMAP3_vector2grid_dispatch(n,nx,ny,nz,nseq,imis,seqx,seqy,grid,vector)
+subroutine HYMAP3_vector2grid_dispatch(n,nx,ny,nz,nseq,imis,seqx,seqy,grid, &
+     vector)
   use HYMAP3_initMod, only: HYMAP3_vector2grid
   use HYMAP3_routingMod
   implicit none

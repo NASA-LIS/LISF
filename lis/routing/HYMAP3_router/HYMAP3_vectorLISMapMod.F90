@@ -88,7 +88,8 @@ contains
     do i=1,size(vec_lon)
        if(.not.valid_pos(vec_lon(i),vec_lat(i)))then
           ierr=5
-          write(message,'(a,i0)')'Invalid vector longitude/latitude at element ',i
+          write(message,'(a,i0)') &
+               'Invalid vector longitude/latitude at element ',i
           return
        endif
        call lonlat_xyz(vec_lon(i),vec_lat(i),query)
@@ -108,7 +109,8 @@ contains
        if(dble(distance_km(i))>threshold)then
           ierr=7
           write(message,'(a,i0,a,f12.3,a)') &
-               'Vector ',i,' is ',distance_km(i),' km from the nearest LIS cell'
+               'Vector ',i,' is ',distance_km(i), &
+               ' km from the nearest LIS cell'
           return
        endif
     enddo
@@ -278,7 +280,8 @@ contains
   !ag(23Nov2026) K nearest vector centroids to every LIS cell.
   ! Reuse the 3D spherical KD tree of the original nearest-neighbor reader.
   ! Distances returned as squared unit-sphere chords, allowing exact sorting.
-  ! Valid cells/vectors can be masked by the caller (e.g., positive target area).
+  ! Valid cells/vectors can be masked by the caller (e.g., positive target
+  ! area).
   subroutine HYMAP3_vector_knearest(vec_lon,vec_lat,lis_lon,lis_lat, &
        closest,chord2,ierr,message,active_vec,active_lis)
     real, intent(in) :: vec_lon(:),vec_lat(:),lis_lon(:),lis_lat(:)

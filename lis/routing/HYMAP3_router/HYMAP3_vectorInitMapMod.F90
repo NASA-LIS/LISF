@@ -33,7 +33,8 @@ contains
     real, allocatable, intent(out) :: distance_km(:)
     integer, intent(out) :: ierr
     character(*), intent(out) :: message
-    logical, intent(in), optional :: active(:) ! LIS grid cells eligible to supply runoff
+    logical, intent(in), optional :: active(:) ! LIS grid cells eligible to
+                                               ! supply runoff
     integer, allocatable :: nearest(:),source(:)
     integer :: nr,ncell
     ierr=0

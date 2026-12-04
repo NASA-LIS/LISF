@@ -97,25 +97,35 @@ module HYMAP3_routingMod
   type :: HYMAP3_network_mpi_dec
      integer :: nout = 0   ! local upstream -> remote downstream edges
      integer :: nin  = 0   ! remote upstream -> local downstream edges
-     integer, allocatable :: owner(:)            ! global river index -> MPI rank (0-based)
-     integer, allocatable :: gl2local(:)         ! global river index -> index on owner
-     integer, allocatable :: local2gl(:)         ! local river index -> global index
+     integer, allocatable :: owner(:)    ! global river index -> MPI rank
+                                         ! (0-based)
+     integer, allocatable :: gl2local(:) ! global river index -> index on owner
+     integer, allocatable :: local2gl(:) ! local river index -> global index
      integer, allocatable :: out_count(:), in_count(:) ! 0:LIS_npes-1
      integer, allocatable :: out_off(:), in_off(:)     ! 0:LIS_npes
-     integer, allocatable :: out_src_local(:)   ! per-peer order, sorted by global source
-     integer, allocatable :: in_dst_local(:)    ! per-peer order, sorted by global source
-     integer, allocatable :: in_src_global(:)   ! per-peer order, sorted by global source
-     integer, allocatable :: remote_down_slot(:)! local upstream cell -> halo slot (0 if local)
-     integer, allocatable :: remote_up_slot(:)  ! global upstream -> remote flux slot
-     !ag (22Nov2026) MPI performance: Peers and reusable workspace are constructed
+     integer, allocatable :: out_src_local(:)   ! per-peer order, sorted by
+                                                ! global source
+     integer, allocatable :: in_dst_local(:)    ! per-peer order, sorted by
+                                                ! global source
+     integer, allocatable :: in_src_global(:)   ! per-peer order, sorted by
+                                                ! global source
+     integer, allocatable :: remote_down_slot(:)! local upstream cell ->
+                                                ! halo slot (0 if local)
+     integer, allocatable :: remote_up_slot(:)  ! global upstream ->
+                                                ! remote flux slot
+     !ag (22Nov2026) MPI performance: Peers and reusable workspace are
+     !constructed
      ! ONCE at initialization; preserve original per-peer message ordering.
      integer, allocatable :: out_peer(:),in_peer(:)
-     real, allocatable :: state_sendbuf(:,:),flux_sendbuf(:,:),flux_recvbuf(:,:)
+     real, allocatable :: state_sendbuf(:,:),flux_sendbuf(:,:), &
+          flux_recvbuf(:,:)
      ! Preserve the frozen previous-depth history and downstream halo from
      ! numerical-parity fix; only workspace lifetime changes, not equations.
      real, allocatable :: depth_old_riv(:),depth_old_fld(:),down_halo(:,:)
-     integer, allocatable :: up_ptr(:)          ! CSR: local downstream -> upstream IDs
-     integer, allocatable :: up_global(:)       ! sorted by global source within each dest
+     integer, allocatable :: up_ptr(:)          ! CSR: local downstream ->
+                                                ! upstream IDs
+     integer, allocatable :: up_global(:)       ! sorted by global source
+                                                ! within each dest
      !ag (21Nov2026) Network MPI phase 2: Ownership-sorted unique cells
      ! touched by reservoirs, bifurcations, management, or gauge insertion.
      ! Prepared once, reused across every routing substep.
@@ -134,7 +144,8 @@ module HYMAP3_routingMod
      integer, allocatable :: urban_in_src_global(:)
      integer, allocatable :: urban_remote_up_slot(:)
      integer, allocatable :: urban_up_ptr(:),urban_up_global(:)
-     !ag (22Nov2026) MPI performance: Urban peers/workspace, persistent per nest.
+     !ag (22Nov2026) MPI performance: Urban peers/workspace, persistent per
+     ! nest.
      integer, allocatable :: urban_out_peer(:),urban_in_peer(:)
      real, allocatable :: urban_sendbuf(:),urban_recvbuf(:)
      logical :: urban_initialized = .false.
@@ -146,7 +157,8 @@ module HYMAP3_routingMod
      type(ESMF_State), allocatable :: LIS_runoff_state(:)
      real             :: dt
      integer          :: useens
-     integer          :: nz            !number of stages in the sub-grid discretization
+     integer          :: nz            !number of stages in the sub-grid
+                                       ! discretization
 ! === Undefined Values ==================================
      integer          :: imis           ! undefined value
 ! === River sequence ====================================
@@ -155,11 +167,12 @@ module HYMAP3_routingMod
      integer, allocatable :: seqx_glb(:)
      integer, allocatable :: seqy_glb(:)
 
-     integer              :: nseqall       !length of 1D sequnece for river and mouth
+     integer              :: nseqall       !length of 1D sequnece for river
+                                           ! and mouth
 ! === Map ===============================================
      integer, allocatable :: sindex(:,:)     !2-D sequence index
      integer, allocatable :: outlet(:)       !outlet flag: 0 - river; 1 - ocean
-     integer, allocatable :: outlet_glb(:)       !outlet flag: 0 - river; 1 - ocean
+     integer, allocatable :: outlet_glb(:)   !outlet flag: 0 - river; 1 - ocean
      integer, allocatable :: next(:)        !downstream grid cell
      integer, allocatable :: next_glb(:)        !downstream grid cell
      !ag (22Nov2026) Network MPI: Optimized grid-cell link communication
@@ -170,15 +183,18 @@ module HYMAP3_routingMod
      ! unchanged while catchment ownership and transfer lists are audited.
      integer :: catchment_preview_flag = 0
      !ag(23Nov2026) Log decomposition statistics for every simulation.
-     ! NetCDF diagnostic maps remain opt-in; no hydrological calculations change.
+     ! NetCDF diagnostic maps remain opt-in; no hydrological calculations
+     ! change.
      integer :: decomposition_log_flag = 1
      integer :: decomposition_nc_flag = 0
      character(512) :: decomposition_nc_dir = '.'
      !ag(22Nov2026) New active ownership; never alter LIS's rectangular
      ! routing tile counts. The old preview flag retains its diagnostics.
      logical :: catchment_active = .false.
-     logical :: catchment_initialized = .false. ! !ag(22Nov2026) active indices are ready
-     integer, allocatable :: catchment_rect_index(:)  ! global ID -> LIS rank-order index
+     logical :: catchment_initialized = .false. ! ag(22Nov2026) active
+                                                ! indices are ready
+     integer, allocatable :: catchment_rect_index(:) ! global ID ->
+                                                     ! LIS rank-order index
      integer, allocatable :: catchment_rect_seqx(:),catchment_rect_seqy(:)
      integer, allocatable :: catchment_counts(:),catchment_offsets(:)
      integer, allocatable :: catchment_owner(:)
@@ -191,14 +207,18 @@ module HYMAP3_routingMod
      real,    allocatable :: elevtn(:)      !grid elevation [m]
      real,    allocatable :: nxtdst(:)      !distance to the next grid [m]
      real,    allocatable :: grarea(:)      !area of the grid [m^2]
-     real,    allocatable :: fldgrd(:,:,:)    !floodplain gradient [-]
-     real,    allocatable :: fldman(:)      !maning coefficient for floodplains [-]
+     real,    allocatable :: fldgrd(:,:,:)  !floodplain gradient [-]
+     real,    allocatable :: fldman(:)      !maning coefficient for
+                                            ! floodplains [-]
      real,    allocatable :: fldhgt(:,:)    !floodplain height [m]
-     real,    allocatable :: trnoff(:)      !runoff   concentration time parameter [day]
-     real,    allocatable :: tbsflw(:)      !baseflow concentration time parameter [day]
+     real,    allocatable :: trnoff(:)      !runoff   concentration time
+                                            ! parameter [day]
+     real,    allocatable :: tbsflw(:)      !baseflow concentration time
+                                            ! parameter [day]
      real,    allocatable :: cntime(:)      !concentration time [s]
      real,    allocatable :: fldstomax(:,:,:) !maximum floodplain storage [m3]
-     real,    allocatable :: rivman(:,:)      !maning coefficient for rivers [-]
+     real,    allocatable :: rivman(:,:)      !maning coefficient for rivers
+                                              ! [-]
      real,    allocatable :: rivelv(:)      !elevation of river bed [m]
      real,    allocatable :: rivstomax(:,:)   !maximum river storage [m3]
      real,    allocatable :: rivlen(:)      !river length [m]
@@ -208,19 +228,23 @@ module HYMAP3_routingMod
      !ag(01Dec2026) Configurable inertia slope limits, new defaults.
      real                 :: rslpmax = 1.       !maximum river slope [m/m]
      real                 :: bckslpmax = -1.e-3 !minimum backwater slope [m/m]
-     real                 :: fslpmax = 1.       !maximum absolute floodplain slope [m/m]
+     real                 :: fslpmax = 1.       !maximum absolute floodplain
+                                                ! slope [m/m]
      real,    allocatable :: rivare(:,:)        !river surface area [m2]
      real,    allocatable :: runoff0(:)       !input runoff [mm.dt-1]
      real,    allocatable :: basflw0(:)       !input baseflow [mm.dt-1]
      real,    allocatable :: flowmap(:)       !river flow type map [-]
-     real,    allocatable :: bsfdwi_ratio(:) !deep water infiltration ratio from baseflow [-]
-     real,    allocatable :: rnfdwi_ratio(:) !deep water infiltration ratio from surface runoff [-]
+     real,    allocatable :: bsfdwi_ratio(:) !deep water infiltration ratio
+                                             ! from baseflow [-]
+     real,    allocatable :: rnfdwi_ratio(:) !deep water infiltration ratio
+                                             ! from surface runoff [-]
  ! === Outputs ==========================================
      real,    allocatable :: rivsto(:,:)    !river storage [m3]
      real,    allocatable :: rivdph(:,:)    !river depth [m]
      real,    allocatable :: rivvel(:,:)    !river flow velocity [m/s]
      real,    allocatable :: rivout(:,:)    !river outflow  [m3/s]
-     real,    allocatable :: evpout(:,:)    !actual evaporation from open waters [m3]
+     real,    allocatable :: evpout(:,:)    !actual evaporation from open
+                                            ! waters [m3]
      real,    allocatable :: fldout(:,:)    !floodplain outflow  [m3/s]
      real,    allocatable :: fldsto(:,:)    !floodplain storage   [m3]
      real,    allocatable :: flddph(:,:)    !floodplain depth [m]
@@ -228,8 +252,10 @@ module HYMAP3_routingMod
      real,    allocatable :: fldfrc(:,:)    !area fraction [-]
      real,    allocatable :: fldare(:,:)    !flooded area [m2]
      real,    allocatable :: sfcelv(:,:)    !water surface elevation [m]
-     real,    allocatable :: bsfdwi(:,:)   !deep water infiltration from baseflow [mm.idt-1]
-     real,    allocatable :: rnfdwi(:,:)   !deep water infiltration from surface runoff [mm.idt-1]
+     real,    allocatable :: bsfdwi(:,:)   !deep water infiltration from
+                                           ! baseflow [mm.idt-1]
+     real,    allocatable :: rnfdwi(:,:)   !deep water infiltration from
+                                           ! surface runoff [mm.idt-1]
      real,    allocatable :: surfws(:,:)   !surface water storage [mm]
      ! === Linear reservoir components ================
      real,    allocatable :: rnfsto(:,:)    !runoff   reservoir storage [m3]
@@ -247,7 +273,8 @@ module HYMAP3_routingMod
      integer              :: evapflag     !evaporation from open water flag
 
      !ag (03May2017)
-     real,   allocatable  :: ewat(:,:)     !potential evaporation from open waters [km m-2 s-1]
+     real,   allocatable  :: ewat(:,:)     !potential evaporation from open
+                                           ! waters [km m-2 s-1]
      real,   allocatable  :: edif(:,:) !differential evapotranspiration
                                        ! (evaporation from open waters -
                                        ! total evapotranspiration) used
@@ -311,25 +338,37 @@ module HYMAP3_routingMod
 
      !ag(27Apr2020)
      ! === urban drainage and flood modeling ===
-     real,   allocatable  :: drsto(:,:)      !urban drainage network water storage [m3]
-     real,   allocatable  :: drout(:,:)      !urban drainage network outflow [m3/s]
-     real,   allocatable  :: drstomax(:)     !urban drainage network water storage capacity [m3]
-     real,   allocatable  :: droutlet(:)     !outlet flag: 0 - drainage network; 1 - river
-     real,   allocatable  :: droutlet_glb(:)     !global outlet flag: 0 - drainage network; 1 - river
-     real,   allocatable  :: drtotwth(:)     !sum of gutter width within HyMAP grid cell [m]
-     real,   allocatable  :: drnoutlet(:)    ! average number of drainage outlets within a grid cell [-]
-     real,   allocatable  :: drtotlgh(:)     ! total urban drainage network length within a grid cell [m]
-     character(LIS_CONST_PATH_LEN) :: drfile          !urban drainage parametere file name
+     real,   allocatable  :: drsto(:,:)      !urban drainage network water
+                                             ! storage [m3]
+     real,   allocatable  :: drout(:,:)      !urban drainage network
+                                             ! outflow [m3/s]
+     real,   allocatable  :: drstomax(:)     !urban drainage network water
+                                             ! storage capacity [m3]
+     real,   allocatable  :: droutlet(:)     !outlet flag:
+                                             ! 0 - drainage network; 1 - river
+     real,   allocatable  :: droutlet_glb(:) !global outlet flag:
+                                             ! 0 - drainage network; 1 - river
+     real,   allocatable  :: drtotwth(:)     !sum of gutter width within HyMAP
+                                             ! grid cell [m]
+     real,   allocatable  :: drnoutlet(:)    ! average number of drainage
+                                             ! outlets within a grid cell [-]
+     real,   allocatable  :: drtotlgh(:)     ! total urban drainage network
+                                             ! length within a grid cell [m]
+     character(LIS_CONST_PATH_LEN) :: drfile !urban drainage parametere file
+                                             ! name
      !gutter parameters
      real                        :: drwth     ! gutter width [m]
-     real                        :: drhgt      ! gutter height [m]
+     real                        :: drhgt     ! gutter height [m]
      real                        :: drden     ! gutter density [units/m2]
-     real                        :: drvel      ! gutter water intake velocity [m/s]
+     real                        :: drvel     ! gutter water intake
+                                              ! velocity [m/s]
      !drainage network parameters
      real                        :: drblk     ! street block length [m]
-     real                        :: drrad     ! underground squared pipe width [m]
+     real                        :: drrad     ! underground squared pipe
+                                              ! width [m]
      real                        :: drlgh     ! drainage length density [m/m2]
-     real                        :: drman   ! Roughness coefficient for ciment pipes [-]
+     real                        :: drman     ! Roughness coefficient for
+                                              ! ciment pipes [-]
      real                        :: drslp      ! drainage system slope [m/m]
 
      !ag(8Aug2020)
@@ -338,7 +377,8 @@ module HYMAP3_routingMod
      real*8,  allocatable :: tinsert(:,:)
      real,    allocatable :: insertdis(:,:)
      integer              :: ninsert        !number of gauges
-     integer              :: ntinsert       !time series length (number of time steps in the input files)
+     integer              :: ntinsert       !time series length (number of
+                                            ! time steps in the input files)
      integer              :: insertflag
      character(LIS_CONST_PATH_LEN) :: insertdir
      character(LIS_CONST_PATH_LEN) :: insertheader
@@ -346,16 +386,26 @@ module HYMAP3_routingMod
      !ag(30Mar2021)
      ! === sea level variables/parameters ===
      integer, allocatable  :: outletid(:)      !outlet identification
-     real*8,  allocatable  :: tsealevel(:,:)   !date/time for sea level time series
+     real*8,  allocatable  :: tsealevel(:,:)   !date/time for sea level time
+                                               ! series
 
      real,    allocatable  :: sealevel(:,:)    !sea level time series
      integer               :: nsealevel        !number of sealevel time series
-     integer               :: ntsealevel       !time series length (number of time steps in the input files)
+     integer               :: ntsealevel       !time series length (number of
+                                               ! time steps in the input files)
      integer               :: noutlet          !number of outlets
-     integer               :: sealevelflag     !flag accounting for varying sea level
-     character(LIS_CONST_PATH_LEN) :: sealeveldir      !directory containing files with sea level time series
-     character(LIS_CONST_PATH_LEN) :: sealevelheader   !file containing list of sea level time series
-     character(LIS_CONST_PATH_LEN) :: outletlist       !file containing list of outlet under varying sea level effect
+     integer               :: sealevelflag     !flag accounting for varying
+                                               ! sea level
+     character(LIS_CONST_PATH_LEN) :: sealeveldir      !directory containing
+                                                       ! files with sea level
+                                                       ! time series
+     character(LIS_CONST_PATH_LEN) :: sealevelheader   !file containing list
+                                                       ! of sea level time
+                                                       ! series
+     character(LIS_CONST_PATH_LEN) :: outletlist       !file containing list
+                                                       ! of outlet under
+                                                       ! varying sea level
+                                                       ! effect
      !ag
      ! === water management variables/parameters ===
      integer, allocatable  :: managact(:)
@@ -363,38 +413,56 @@ module HYMAP3_routingMod
      integer, allocatable  :: managtype(:)
      real,    allocatable  :: managqmax(:)
      real,    allocatable  :: managcoef(:,:)
-     integer               :: nmanagcoef        !number of management coefficients
-     integer               :: nmanag            !number of locations with water management
+     integer               :: nmanagcoef     !number of management coefficients
+     integer               :: nmanag         !number of locations with water
+                                             ! management
      integer               :: managflag
      character(LIS_CONST_PATH_LEN) :: managheader
      !ag(30Mar2022)
      ! === bifurcation variables/parameters ===
      integer               :: bifflag          !bifurcation flag
-     character(LIS_CONST_PATH_LEN) :: biffile          !bifurcation pathway input file
-     integer               :: nbif             !number of bifurcations within the domain
-     integer               :: nbifelv          !number of pathways in one bifurcation (defined by elevations)
+     character(LIS_CONST_PATH_LEN) :: biffile  !bifurcation pathway input file
+     integer               :: nbif             !number of bifurcations within
+                                               ! the domain
+     integer               :: nbifelv          !number of pathways in one
+                                               ! bifurcation (defined by
+                                               ! elevations)
      real,    allocatable  :: bifout(:)        !bifurcation streamflow [m3/s]
-     real,    allocatable  :: bifout_pre(:)    !previousbifurcation streamflow [m3/s]
-     real,    allocatable  :: bifwth(:,:)      !pathway width for each elevation [m]
+     real,    allocatable  :: bifout_pre(:)    !previous bifurcation streamflow
+                                               ! [m3/s]
+     real,    allocatable  :: bifwth(:,:)      !pathway width for each
+                                               ! elevation [m]
      real,    allocatable  :: bifelv(:)        !pathway reference elevation [m]
-     real,    allocatable  :: bifdelv(:)       !pathway delta elevations, having bifelv as reference [m]
-     real,    allocatable  :: bifman(:)        !pathway roughness coefficients [-]
+     real,    allocatable  :: bifdelv(:)       !pathway delta elevations,
+                                               ! having bifelv as reference [m]
+     real,    allocatable  :: bifman(:)        !pathway roughness
+                                               ! coefficients [-]
      real,    allocatable  :: biflen(:)        !pathway length [m]
-     real,    allocatable  :: bifsto(:,:)      !bifurcation water storage for each elevation [m3]
-     integer, allocatable  :: bifloc(:,:)      !location of upstream and downstream grids composing bifurcation
+     real,    allocatable  :: bifsto(:,:)      !bifurcation water storage for
+                                               ! each elevation [m3]
+     integer, allocatable  :: bifloc(:,:)      !location of upstream and
+                                               ! downstream grids composing
+                                               ! bifurcation
 
      !ag(23Feb2023)
      ! === levee variables/parameters ===
      integer               :: levflag          !levee flag
-     real,    allocatable  :: levhgt(:)        !levee elevation above surface elevation [m]
-     real,    allocatable  :: levstomax(:,:)   !levee elevation above surface elevation [m3]
-     real,    allocatable  :: fldonlystomax(:,:,:) !maximum floodplain-only storage - excludes river storage [m3]
-     real,    allocatable  :: fldstoatlev(:,:) !isolated floodplain storage at levee elevation - excludes river storage [m3]
+     real,    allocatable  :: levhgt(:)        !levee elevation above surface
+                                               ! elevation [m]
+     real,    allocatable  :: levstomax(:,:)   !levee elevation above surface
+                                               ! elevation [m3]
+     real,    allocatable  :: fldonlystomax(:,:,:) !maximum floodplain-only
+                                                   ! storage - excludes river
+                                                   ! storage [m3]
+     real,    allocatable  :: fldstoatlev(:,:) !isolated floodplain storage at
+                                               ! levee elevation - excludes
+                                               ! river storage [m3]
 
      !ag(8Nov2024)
      ! === slope constraints ===
      real,    allocatable  :: rivslp(:)        !riverbed slope [m/m]
-     real,    allocatable  :: maxsfcslp(:)     !upper threshold (max. allowed) surface slope [m/m]
+     real,    allocatable  :: maxsfcslp(:)     !upper threshold (max. allowed)
+                                               ! surface slope [m/m]
 
      !ag(4Apr2025)
      ! === Yassin's reservoir operation scheme ===
@@ -423,7 +491,8 @@ module HYMAP3_routingMod
      integer               :: vecflag          !vector input flag
      !ag(23Nov2026) Permanent global vector network, independent of MPI ranks.
      integer :: vector_global_count = 0
-     integer, allocatable :: vector_gid(:),vector_next_glb(:),vector_outlet_glb(:)
+     integer, allocatable :: vector_gid(:),vector_next_glb(:), &
+          vector_outlet_glb(:)
      real, allocatable :: vector_lon(:),vector_lat(:),vector_grarea_glb(:)
      integer, allocatable :: vector_lis_gx(:),vector_lis_gy(:)
      type(HYMAP3_vector_area_map_dec) :: vector_area_map
@@ -432,7 +501,8 @@ module HYMAP3_routingMod
      !ag(4Apr2025)
      ! ===== runoff bias correction =====
      integer              :: rbiasflag       !total runoff bias correction flag
-     real,    allocatable :: rbias_ratio(:)  !total runoff bias correction factor [-]
+     real,    allocatable :: rbias_ratio(:)  !total runoff bias correction
+                                             ! factor [-]
 
   end type HYMAP3_routing_dec
 
@@ -585,7 +655,8 @@ contains
 
     do n=1, LIS_rc%nnest
        HYMAP3_routing_struc(n)%rslpmin  = 1e-5  !minimum slope
-       HYMAP3_routing_struc(n)%nz      = 10    !number of stages in the sub-grid discretization
+       HYMAP3_routing_struc(n)%nz      = 10    !number of stages in the
+                                               ! sub-grid discretization
        HYMAP3_routing_struc(n)%imis     = -9999 !undefined integer value
        HYMAP3_routing_struc(n)%grv      = 9.81  !gravity accerelation [m/s2]
        HYMAP3_routing_struc(n)%numout   = 0
@@ -609,7 +680,8 @@ contains
                "HYMAP3 routing network MPI option: invalid value")
           if(HYMAP3_routing_struc(n)%network_mpi_flag/=0.and. &
                HYMAP3_routing_struc(n)%network_mpi_flag/=1)then
-             write(LIS_logunit,*)'[ERR] HYMAP3 network MPI option must be 0 or 1'
+             write(LIS_logunit,*) &
+                  '[ERR] HYMAP3 network MPI option must be 0 or 1'
              call LIS_endrun()
           endif
        enddo
@@ -623,10 +695,12 @@ contains
        do n=1,LIS_rc%nnest
           call ESMF_ConfigGetAttribute(LIS_config, &
                HYMAP3_routing_struc(n)%decomposition_log_flag,rc=status)
-          call LIS_verify(status,"HYMAP3 decomposition diagnostics: invalid value")
+          call LIS_verify(status, &
+               "HYMAP3 decomposition diagnostics: invalid value")
           if(HYMAP3_routing_struc(n)%decomposition_log_flag/=0.and. &
                HYMAP3_routing_struc(n)%decomposition_log_flag/=1)then
-             write(LIS_logunit,*) '[ERR] HYMAP3 decomposition diagnostics must be 0 or 1'
+             write(LIS_logunit,*) &
+                  '[ERR] HYMAP3 decomposition diagnostics must be 0 or 1'
              call LIS_endrun()
           endif
        enddo
@@ -637,10 +711,12 @@ contains
        do n=1,LIS_rc%nnest
           call ESMF_ConfigGetAttribute(LIS_config, &
                HYMAP3_routing_struc(n)%decomposition_nc_flag,rc=status)
-          call LIS_verify(status,"HYMAP3 decomposition NetCDF output: invalid value")
+          call LIS_verify(status, &
+               "HYMAP3 decomposition NetCDF output: invalid value")
           if(HYMAP3_routing_struc(n)%decomposition_nc_flag/=0.and. &
                HYMAP3_routing_struc(n)%decomposition_nc_flag/=1)then
-             write(LIS_logunit,*) '[ERR] HYMAP3 decomposition NetCDF output must be 0 or 1'
+             write(LIS_logunit,*) &
+                  '[ERR] HYMAP3 decomposition NetCDF output must be 0 or 1'
              call LIS_endrun()
           endif
        enddo
@@ -654,7 +730,8 @@ contains
        do n=1,LIS_rc%nnest
           call ESMF_ConfigGetAttribute(LIS_config, &
                HYMAP3_routing_struc(n)%decomposition_nc_dir,rc=status)
-          call LIS_verify(status,"HYMAP3 decomposition NetCDF directory: invalid value")
+          call LIS_verify(status, &
+               "HYMAP3 decomposition NetCDF directory: invalid value")
        enddo
     endif
 
@@ -684,7 +761,8 @@ contains
     if(status==0)then
        do n=1,LIS_rc%nnest
           call ESMF_ConfigGetAttribute(LIS_config,flowtype,rc=status)
-          call LIS_verify(status,"HYMAP3 processor decomposition: invalid value")
+          call LIS_verify(status, &
+               "HYMAP3 processor decomposition: invalid value")
           select case(trim(adjustl(flowtype)))
           case('rectangular')
              HYMAP3_routing_struc(n)%catchment_active=.false.
@@ -692,11 +770,14 @@ contains
              HYMAP3_routing_struc(n)%catchment_active=.true.
              HYMAP3_routing_struc(n)%catchment_preview_flag=1
              if(HYMAP3_routing_struc(n)%network_mpi_flag/=1)then
-                write(LIS_logunit,*) '[ERR] Catchment routing requires network MPI option 1'
+                write(LIS_logunit,*) &
+                     '[ERR] Catchment routing requires network MPI option 1'
                 call LIS_endrun()
              endif
           case default
-             write(LIS_logunit,*) '[ERR] Invalid HYMAP3 processor decomposition:',trim(flowtype)
+             write(LIS_logunit,*) &
+                  '[ERR] Invalid HYMAP3 processor decomposition:', &
+                  trim(flowtype)
              call LIS_endrun()
           end select
        enddo
@@ -719,7 +800,8 @@ contains
           ! not override an accidental rectangular selection silently.
           if(.not.HYMAP3_routing_struc(n)%catchment_active)then
              write(LIS_logunit,*) &
-                  '[ERR] Native vector input requires HYMAP3 processor decomposition: catchment'
+                  '[ERR] Native vector input requires HYMAP3 processor ' // &
+                  'decomposition: catchment'
              call LIS_endrun()
           endif
           !ag(23Nov2026) Native vectors have no rectangular routing owner.
@@ -727,19 +809,26 @@ contains
           HYMAP3_routing_struc(n)%catchment_active=.true.
           HYMAP3_routing_struc(n)%catchment_preview_flag=0
           if(HYMAP3_routing_struc(n)%network_mpi_flag/=1)then
-             write(LIS_logunit,*) '[ERR] Vector domain requires network MPI option 1'
+             write(LIS_logunit,*) &
+                  '[ERR] Vector domain requires network MPI option 1'
              call LIS_endrun()
           endif
           if(LIS_rc%nensem(n)/=1)then
-             write(LIS_logunit,*) '[ERR] Native vector mode currently requires one ensemble member'
+             write(LIS_logunit,*) &
+                  '[ERR] Native vector mode currently requires one ' // &
+                  'ensemble member'
              call LIS_endrun()
           endif
           if(trim(LIS_rc%wout)/='netcdf')then
-             write(LIS_logunit,*) '[ERR] Native vector history requires LIS output format netcdf'
+             write(LIS_logunit,*) &
+                  '[ERR] Native vector history requires LIS output ' // &
+                  'format netcdf'
              call LIS_endrun()
           endif
           if(LIS_rc%wsingle==1)then
-             write(LIS_logunit,*) '[ERR] Native vector history requires bundled output (wsingle=0)'
+             write(LIS_logunit,*) &
+                  '[ERR] Native vector history requires bundled ' // &
+                  'output (wsingle=0)'
              call LIS_endrun()
           endif
           call HYMAP3_vector_read_dims(n)
@@ -867,7 +956,8 @@ contains
          .not.ieee_is_finite(bckslpmax).or.bckslpmax > 0.0 .or. &
          .not.ieee_is_finite(fslpmax).or.fslpmax <= 0.0)then
        write(LIS_logunit,*) &
-            "[ERR] HYMAP3 slope limits must be finite; river/floodplain > 0, backwater <= 0"
+            "[ERR] HYMAP3 slope limits must be finite; " // &
+            "river/floodplain > 0, backwater <= 0"
        call LIS_endrun()
     endif
     do n=1,LIS_rc%nnest
@@ -964,7 +1054,8 @@ contains
     do n=1, LIS_rc%nnest
        if (HYMAP3_routing_struc(n)%enable2waycpl==1) then
           write(LIS_logunit,*) &
-               "[INFO] 2-way coupling enabled. Disable linear reservoir and dwi"
+               "[INFO] 2-way coupling enabled. Disable linear " // &
+               "reservoir and dwi"
           HYMAP3_routing_struc(n)%linresflag = 0
           HYMAP3_routing_struc(n)%dwiflag = 0
        endif
@@ -991,7 +1082,8 @@ contains
           call ESMF_ConfigGetAttribute(LIS_config,&
                HYMAP3_routing_struc(n)%ntinsert,rc=status)
           call LIS_verify(status,&
-               "HYMAP3 discharge direct insertion time series length: not defined")
+               "HYMAP3 discharge direct insertion time series length: " // &
+               "not defined")
 
           call ESMF_ConfigFindLabel(LIS_config,&
                "HYMAP3 discharge direct insertion input directory:", &
@@ -999,7 +1091,8 @@ contains
           call ESMF_ConfigGetAttribute(LIS_config,&
                HYMAP3_routing_struc(n)%insertdir,rc=status)
           call LIS_verify(status,&
-               "HYMAP3 discharge direct insertion input directory: not defined")
+               "HYMAP3 discharge direct insertion input directory: " // &
+               "not defined")
 
           call ESMF_ConfigFindLabel(LIS_config,&
                "HYMAP3 discharge direct insertion header filename:", &
@@ -1007,7 +1100,8 @@ contains
           call ESMF_ConfigGetAttribute(LIS_config,&
                HYMAP3_routing_struc(n)%insertheader,rc=status)
           call LIS_verify(status,&
-               "HYMAP3 discharge direct insertion header filename: not defined")
+               "HYMAP3 discharge direct insertion header filename: " // &
+               "not defined")
        endif
     enddo
 
@@ -1137,7 +1231,8 @@ contains
                HYMAP3_routing_struc(n)%evapflag/=0)then
              write(LIS_logunit,*) &
                   '[ERR] Native vector input: optional operator requires '// &
-                  'reach-ID mapping (bifurcation/insertion/urban/2-way/evaporation)'
+                  'reach-ID mapping ' // &
+                  '(bifurcation/insertion/urban/2-way/evaporation)'
              call LIS_endrun()
           endif
        endif
@@ -1189,7 +1284,8 @@ contains
           !ag(23Nov2026) nseqall already contains THIS MPI rank's river
           ! elements; vector_global_count remains the global dimension.
           if(HYMAP3_routing_struc(n)%nseqall<1)then
-             write(LIS_logunit,*) '[ERR] Native vector rank owns no river elements'
+             write(LIS_logunit,*) &
+                  '[ERR] Native vector rank owns no river elements'
              call LIS_endrun()
           endif
        endif
@@ -1603,17 +1699,22 @@ contains
                 do iy=1,LIS_rc%gnr(n)
                    if(maskg(ix,iy)<=0)cycle
                    catch_dx=HYMAP3_routing_struc(n)%nextx(ix,iy)
-                   if(catch_dx==HYMAP3_routing_struc(n)%imis.or.catch_dx<=0)cycle
+                   if(catch_dx==HYMAP3_routing_struc(n)%imis.or. &
+                        catch_dx<=0)cycle
                    catch_dy=HYMAP3_routing_struc(n)%nexty(ix,iy)
                    if(catch_dx<1.or.catch_dx>LIS_rc%gnc(n).or. &
                         catch_dy<1.or.catch_dy>LIS_rc%gnr(n))then
-                      write(LIS_logunit,*) '[ERR] HyMAP downstream coordinates outside grid',ix,iy
+                      write(LIS_logunit,*) &
+                           '[ERR] HyMAP downstream coordinates outside grid', &
+                           ix,iy
                       call LIS_endrun()
                    endif
                    if(maskg(catch_dx,catch_dy)<=0.or. &
                         HYMAP3_routing_struc(n)%nextx(catch_dx,catch_dy)== &
                         HYMAP3_routing_struc(n)%imis)then
-                      write(LIS_logunit,*) '[ERR] HyMAP downstream cell not in river network',ix,iy
+                      write(LIS_logunit,*) &
+                           '[ERR] HyMAP downstream cell not in river network',&
+                           ix,iy
                       call LIS_endrun()
                    endif
                 enddo
@@ -1644,7 +1745,8 @@ contains
                   HYMAP3_routing_struc(n)%catchment_owner,catch_load, &
                   catch_cut,catch_status,catch_message)
              if(catch_status/=0)then
-                write(LIS_logunit,*) '[ERR] HYMAP3 catchment partition: ',trim(catch_message)
+                write(LIS_logunit,*) '[ERR] HYMAP3 catchment partition: ', &
+                     trim(catch_message)
                 call LIS_endrun()
              endif
              allocate(catch_source(LIS_rc%glbnroutinggrid(n)))
@@ -1654,7 +1756,8 @@ contains
                   LIS_nss_ind(n,:),LIS_nse_ind(n,:), &
                   catch_source,catch_status,catch_message)
              if(catch_status/=0)then
-                write(LIS_logunit,*) '[ERR] HYMAP3 LIS-to-catchment mapping: ', &
+                write(LIS_logunit,*) &
+                     '[ERR] HYMAP3 LIS-to-catchment mapping: ', &
                      trim(catch_message)
                 call LIS_endrun()
              endif
@@ -1663,7 +1766,8 @@ contains
                   LIS_localPet,HYMAP3_routing_struc(n)%catchment_transfer, &
                   catch_status,catch_message)
              if(catch_status/=0)then
-                write(LIS_logunit,*) '[ERR] HYMAP3 transfer plan: ',trim(catch_message)
+                write(LIS_logunit,*) '[ERR] HYMAP3 transfer plan: ', &
+                     trim(catch_message)
                 call LIS_endrun()
              endif
              !ag(22Nov2026) Construct inverse grid coordinates in GLOBAL
@@ -1679,11 +1783,14 @@ contains
                    catch_gid=HYMAP3_routing_struc(n)%sindex(ix,iy)
                    if(catch_gid<=0)cycle
                    if(catch_gid>LIS_rc%glbnroutinggrid(n))then
-                      write(LIS_logunit,*) '[ERR] HYMAP3 catchment invalid global ID',catch_gid
+                      write(LIS_logunit,*) &
+                           '[ERR] HYMAP3 catchment invalid global ID',catch_gid
                       call LIS_endrun()
                    endif
                    if(HYMAP3_routing_struc(n)%catchment_gx(catch_gid)/=0)then
-                      write(LIS_logunit,*) '[ERR] HYMAP3 catchment duplicate global ID',catch_gid
+                      write(LIS_logunit,*) &
+                           '[ERR] HYMAP3 catchment duplicate global ID', &
+                           catch_gid
                       call LIS_endrun()
                    endif
                    HYMAP3_routing_struc(n)%catchment_gx(catch_gid)=ix
@@ -1691,7 +1798,8 @@ contains
                 enddo
              enddo
              if(any(HYMAP3_routing_struc(n)%catchment_gx==0))then
-                write(LIS_logunit,*) '[ERR] HYMAP3 catchment missing global cell'
+                write(LIS_logunit,*) &
+                     '[ERR] HYMAP3 catchment missing global cell'
                 call LIS_endrun()
              endif
 
@@ -1721,7 +1829,8 @@ contains
                   LIS_nss_halo_ind(n,LIS_localPet+1), &
                   catch_grid,catch_vec,catch_status)
              if(catch_status/=0)then
-                write(LIS_logunit,*) '[ERR] HYMAP3 catchment forward MPI',catch_status
+                write(LIS_logunit,*) '[ERR] HYMAP3 catchment forward MPI', &
+                     catch_status
                 call LIS_endrun()
              endif
              call HYMAP3_catchment_reverse( &
@@ -1733,14 +1842,19 @@ contains
                   catch_vec,catch_back,real(HYMAP3_routing_struc(n)%imis), &
                   catch_status)
              if(catch_status/=0)then
-                write(LIS_logunit,*) '[ERR] HYMAP3 catchment reverse MPI',catch_status
+                write(LIS_logunit,*) '[ERR] HYMAP3 catchment reverse MPI', &
+                     catch_status
                 call LIS_endrun()
              endif
              if(any(catch_grid/=catch_back))then
-                write(LIS_logunit,*) '[ERR] HYMAP3 catchment MPI roundtrip mismatch',LIS_localPet
+                write(LIS_logunit,*) &
+                     '[ERR] HYMAP3 catchment MPI roundtrip mismatch', &
+                     LIS_localPet
                 call LIS_endrun()
              endif
-             write(LIS_logunit,*) '[INFO] HYMAP3 catchment MPI exact forward/reverse PASS',LIS_localPet
+             write(LIS_logunit,*) &
+                  '[INFO] HYMAP3 catchment MPI exact forward/reverse PASS', &
+                  LIS_localPet
              deallocate(catch_grid,catch_back,catch_vec)
              ! Catchment-owned vectors for actual LIS runoff/baseflow values.
              ! The existing rectangular vectors continue to drive routing
@@ -1755,12 +1869,18 @@ contains
              HYMAP3_routing_struc(n)%catchment_baseflow=0.0
 
              if(LIS_masterproc)then
-                write(LIS_logunit,*) '[INFO] HYMAP3 catchment mapping: river cells, ranks, cuts', &
+                write(LIS_logunit,*) &
+                     '[INFO] HYMAP3 catchment mapping: ' // &
+                     'river cells, ranks, cuts', &
                      LIS_rc%glbnroutinggrid(n),LIS_npes,catch_cut
-                write(LIS_logunit,*) '[INFO] HYMAP3 catchment mapping: min/max cells per rank', &
+                write(LIS_logunit,*) &
+                     '[INFO] HYMAP3 catchment mapping: ' // &
+                     'min/max cells per rank', &
                      minval(catch_load),maxval(catch_load)
              endif
-             write(LIS_logunit,*) '[INFO] HYMAP3 catchment mapping: rank, LIS sends, HYMAP receives', &
+             write(LIS_logunit,*) &
+                  '[INFO] HYMAP3 catchment mapping: ' // &
+                  'rank, LIS sends, HYMAP receives', &
                   LIS_localPet, &
                   size(HYMAP3_routing_struc(n)%catchment_transfer%send_gid), &
                   size(HYMAP3_routing_struc(n)%catchment_transfer%recv_gid)
@@ -2082,11 +2202,15 @@ contains
           HYMAP3_routing_struc(n)%seqy_glb=0
           do i=1,HYMAP3_routing_struc(n)%nseqall
              ix=HYMAP3_routing_struc(n)%vector_gid(i)
-             HYMAP3_routing_struc(n)%next(i)=HYMAP3_routing_struc(n)%vector_next_glb(ix)
-             HYMAP3_routing_struc(n)%outlet(i)=HYMAP3_routing_struc(n)%vector_outlet_glb(ix)
+             HYMAP3_routing_struc(n)%next(i)= &
+                  HYMAP3_routing_struc(n)%vector_next_glb(ix)
+             HYMAP3_routing_struc(n)%outlet(i)= &
+                  HYMAP3_routing_struc(n)%vector_outlet_glb(ix)
           enddo
-          HYMAP3_routing_struc(n)%next_glb=HYMAP3_routing_struc(n)%vector_next_glb
-          HYMAP3_routing_struc(n)%outlet_glb=HYMAP3_routing_struc(n)%vector_outlet_glb
+          HYMAP3_routing_struc(n)%next_glb= &
+               HYMAP3_routing_struc(n)%vector_next_glb
+          HYMAP3_routing_struc(n)%outlet_glb= &
+               HYMAP3_routing_struc(n)%vector_outlet_glb
           ctitle = 'HYMAP_river_width'
           if(HYMAP3_routing_struc(n)%useens.eq.0) then
              call HYMAP3_vector_read_param(ctitle,n,1, &
@@ -2354,7 +2478,6 @@ contains
        endif
     enddo
 
-
     !ag (4Feb2016)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 reservoir operation option:",rc=status)
@@ -2372,7 +2495,8 @@ contains
        if(HYMAP3_routing_struc(n)%vecflag==1.and. &
             HYMAP3_routing_struc(n)%resopflag/=0)then
           write(LIS_logunit,*) &
-               '[ERR] Native vector input: HYMAP3 reservoir operation option must be 0 '// &
+               '[ERR] Native vector input: ' // &
+               'HYMAP3 reservoir operation option must be 0 '// &
                'until reach-ID reservoir mapping is implemented'
           call LIS_endrun()
        endif
@@ -2631,8 +2755,10 @@ contains
           !ag(18Jun2026)
           allocate(resop_x(ngres))
           allocate(resop_y(ngres))
-          call HYMAP3_nc_var_exists(HYMAP3_routing_struc(n)%resopncfile,'x',flag_x)
-          call HYMAP3_nc_var_exists(HYMAP3_routing_struc(n)%resopncfile,'y',flag_y)
+          call HYMAP3_nc_var_exists(HYMAP3_routing_struc(n)%resopncfile,'x', &
+               flag_x)
+          call HYMAP3_nc_var_exists(HYMAP3_routing_struc(n)%resopncfile,'y', &
+               flag_y)
           if (flag_x.and.flag_y) then
              call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
                   'x',resop_x)
@@ -2667,13 +2793,16 @@ contains
              ! Only nodes with a valid downstream global cell can be operated.
              resop_mask_glb=HYMAP3_routing_struc(n)%imis
              where(HYMAP3_routing_struc(n)%next_glb>=1.and. &
-                  HYMAP3_routing_struc(n)%next_glb<=LIS_rc%glbnroutinggrid(n)) &
+                  HYMAP3_routing_struc(n)%next_glb<= &
+                  LIS_rc%glbnroutinggrid(n)) &
                   resop_mask_glb=1
              HYMAP3_routing_struc(n)%nresop=0
              if(LIS_masterproc)then
-                call HYMAP3_match_points(ngres, resop_lon, resop_lat, resop_uparea, &
+                call HYMAP3_match_points(ngres, resop_lon, resop_lat, &
+                     resop_uparea, &
                      LIS_rc%glbnroutinggrid(n), &
-                     dble(node_lon_glb), dble(node_lat_glb), dble(uparea_glb), &
+                     dble(node_lon_glb), dble(node_lat_glb), &
+                     dble(uparea_glb), &
                      resop_mask_glb, HYMAP3_routing_struc(n)%imis, &
                      1.5d-1, 1.5d-1, 7.0d-1, 3.0d-1, &
                      HYMAP3_routing_struc(n)%nresop, resop_id_tmp,node_id_tmp)
@@ -2691,7 +2820,6 @@ contains
              deallocate(node_lon_glb,node_lat_glb,uparea_glb,resop_mask_glb)
           endif
 
-
           ! Translate the GLOBAL matched indices to coordinates for reporting
           ! and to local indices only where a processor owns the node.
           if(LIS_masterproc)write(LIS_logunit,*) &
@@ -2703,7 +2831,8 @@ contains
              resop_y(iresop)=node_y_glb(icg)
              if(LIS_masterproc)write(LIS_logunit,'(3i8,2f15.3)') &
                   resop_id_tmp(iresop),resop_x(iresop),resop_y(iresop), &
-                  resop_lon(resop_id_tmp(iresop)),resop_lat(resop_id_tmp(iresop))
+                  resop_lon(resop_id_tmp(iresop)), &
+                  resop_lat(resop_id_tmp(iresop))
           enddo
           deallocate(node_lon,node_lat,uparea,tmp_real)
           deallocate(resop_lon,resop_lat,resop_uparea)
@@ -2752,7 +2881,8 @@ contains
             icg=node_id_tmp(iresop) ! Already a GLOBAL sindex index
             icg_down=HYMAP3_routing_struc(n)%next_glb(icg)
             if(icg_down<1.or.icg_down>LIS_rc%glbnroutinggrid(n))then
-               write(LIS_logunit,*) '[ERR] Yassin reservoir downstream index:', &
+               write(LIS_logunit,*) &
+                    '[ERR] Yassin reservoir downstream index:', &
                     resop_id_tmp(iresop),icg,icg_down
                call LIS_endrun()
             endif
@@ -2784,32 +2914,42 @@ contains
                  'dead_sto', HYMAP3_routing_struc(n)%deadis_resop(iresop),&
                  start=ncloc_resop, count=1)
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
-                 'mon_min_sto', HYMAP3_routing_struc(n)%minsto_mo_resop(iresop,:),&
+                 'mon_min_sto', &
+                 HYMAP3_routing_struc(n)%minsto_mo_resop(iresop,:),&
                  start=(/ncloc_resop,1/), count=(/1,12/))
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
-                 'mon_nupper_sto', HYMAP3_routing_struc(n)%nupsto_mo_resop(iresop,:),&
+                 'mon_nupper_sto', &
+                 HYMAP3_routing_struc(n)%nupsto_mo_resop(iresop,:),&
                  start=(/ncloc_resop,1/), count=(/1,12/))
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
-                 'mon_upper_sto', HYMAP3_routing_struc(n)%uppsto_mo_resop(iresop,:),&
+                 'mon_upper_sto', &
+                 HYMAP3_routing_struc(n)%uppsto_mo_resop(iresop,:),&
                  start=(/ncloc_resop,1/), count=(/1,12/))
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
-                 'mon_min_dis', HYMAP3_routing_struc(n)%mindis_mo_resop(iresop,:),&
+                 'mon_min_dis', &
+                 HYMAP3_routing_struc(n)%mindis_mo_resop(iresop,:),&
                  start=(/ncloc_resop,1/), count=(/1,12/))
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
-                 'mon_nupper_dis', HYMAP3_routing_struc(n)%nupdis_mo_resop(iresop,:),&
+                 'mon_nupper_dis', &
+                 HYMAP3_routing_struc(n)%nupdis_mo_resop(iresop,:),&
                  start=(/ncloc_resop,1/), count=(/1,12/))
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
-                 'mon_upper_dis', HYMAP3_routing_struc(n)%uppdis_mo_resop(iresop,:),&
+                 'mon_upper_dis', &
+                 HYMAP3_routing_struc(n)%uppdis_mo_resop(iresop,:),&
                  start=(/ncloc_resop,1/), count=(/1,12/))
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
                  'n_curve', HYMAP3_routing_struc(n)%ncurve_resop(iresop),&
                  start=ncloc_resop, count=1)
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
-                 'elev_curve', HYMAP3_routing_struc(n)%elev_curve_resop(iresop,:),&
-                 start=(/ncloc_resop,1/), count=(/1,HYMAP3_routing_struc(n)%ncurve_max_resop/))
+                 'elev_curve', &
+                 HYMAP3_routing_struc(n)%elev_curve_resop(iresop,:),&
+                 start=(/ncloc_resop,1/), &
+                 count=(/1,HYMAP3_routing_struc(n)%ncurve_max_resop/))
             call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
-                 'vol_curve', HYMAP3_routing_struc(n)%vol_curve_resop(iresop,:),&
-                 start=(/ncloc_resop,1/), count=(/1,HYMAP3_routing_struc(n)%ncurve_max_resop/))
+                 'vol_curve', &
+                 HYMAP3_routing_struc(n)%vol_curve_resop(iresop,:),&
+                 start=(/ncloc_resop,1/), &
+                 count=(/1,HYMAP3_routing_struc(n)%ncurve_max_resop/))
           enddo
 
 !All lines using rivelv must be move to below the following block, where rivelv is calculated
@@ -2829,7 +2969,6 @@ contains
 
        endif
     enddo
-
 
     write(LIS_logunit,*) '[INFO] Processing data before running HYMAP'
     do n=1, LIS_rc%nnest
@@ -3156,7 +3295,8 @@ contains
           ! Preserve only the pre-existing vector-input exclusion.
           if(HYMAP3_routing_struc(n)%vecflag/=0)then
              write(LIS_logunit,*) &
-                  '[WARN] HYMAP3 network MPI: optional global operator active; using legacy communication'
+                  '[WARN] HYMAP3 network MPI: ' // &
+                  'optional global operator active; using legacy communication'
              HYMAP3_routing_struc(n)%network_mpi_flag=0
           else
              !ag (21Nov2026) Network MPI: Defer building until every
@@ -3180,7 +3320,8 @@ contains
              ! only after all optional operator locations are loaded.
              call HYMAP3_network_build_operator_map(n)
              write(LIS_logunit,*) &
-                  '[INFO] HYMAP3 network MPI: direct upstream/downstream exchanges enabled',n
+                  '[INFO] HYMAP3 network MPI: ' // &
+                  'direct upstream/downstream exchanges enabled',n
           endif
        endif
     enddo
@@ -3194,7 +3335,8 @@ contains
     do n=1, LIS_rc%nnest
       if(HYMAP3_routing_struc(n)%resopflag==2.and.&
          HYMAP3_routing_struc(n)%startmode=='coldstart')then
-         ! initialize only AFTER startmode and channel/floodplain geometry exist.
+         ! initialize only AFTER startmode and channel/floodplain geometry
+         ! exist.
          ! Every MPI rank participates in gathers and broadcasts; rank 0
          ! constructs each reservoir's connected, level-water impoundment.
          call HYMAP3_init_reservoir_coldstart(n)
@@ -3409,7 +3551,8 @@ contains
        do n=1,LIS_rc%nnest
           do k=1,LIS_rc%nperts
              write(LIS_logunit,*) &
-                  '[INFO] Opening constraints for prognostic state variables ',&
+                  '[INFO] Opening constraints for prognostic state ' // &
+                  'variables ',&
                   LIS_rc%progattribFile(k)
              ftn = LIS_getNextUnitNumber()
              open(ftn, file = LIS_rc%progattribFile(k),status='old')
@@ -3542,7 +3685,8 @@ contains
                      nestid(1)//nestid(2),&
                      rc=status)
                 call LIS_verify(status,&
-                     "ESMF_StateCreate: Routing_Pert_State failed in LIS_routing_init")
+                     "ESMF_StateCreate: " // &
+                     "Routing_Pert_State failed in LIS_routing_init")
 
                 call LIS_readPertAttributes(LIS_rc%nstvars(k),&
                      LIS_rc%progpertAttribfile(k),&
@@ -3597,7 +3741,8 @@ contains
                         routing_pert%perttype(order(i)),&
                         rc=status)
                    call LIS_verify(status,&
-                        "ESMF_AttributeSet: Perturbation Type failed in LIS_routing_init")
+                        "ESMF_AttributeSet: " // &
+                        "Perturbation Type failed in LIS_routing_init")
 
                    if(LIS_rc%ngrid(n).gt.0) then
                       ssdev = routing_pert%ssdev(order(i))
@@ -3607,42 +3752,51 @@ contains
                            ssdev,itemCount=LIS_rc%ngrid(n),&
                            rc=status)
                       call LIS_verify(status,&
-                           "ESMF_AttributeSet: Standard Deviation failed in LIS_routing_init")
+                           "ESMF_AttributeSet: " // &
+                           "Standard Deviation failed in LIS_routing_init")
                    endif
                    call ESMF_AttributeSet(pertField,"Std Normal Max",&
                         routing_pert%stdmax(order(i)),&
                         rc=status)
                    call LIS_verify(status,&
-                        "ESMF_AttributeSet: Std Normal Max failed in LIS_routing_init")
+                        "ESMF_AttributeSet: " // &
+                        "Std Normal Max failed in LIS_routing_init")
 
                    call ESMF_AttributeSet(pertField,"Ensure Zero Mean",&
                         routing_pert%zeromean(order(i)),&
                         rc=status)
                    call LIS_verify(status,&
-                        "ESMF_AttributeSet: Ensure Zero Mean failed in LIS_routing_init")
+                        "ESMF_AttributeSet: " // &
+                        "Ensure Zero Mean failed in LIS_routing_init")
 
                    call ESMF_AttributeSet(pertField,&
                         "Temporal Correlation Scale",&
                         routing_pert%tcorr(order(i)), rc=status)
                    call LIS_verify(status,&
-                        "ESMF_AttributeSet: Temporal Correlation Scale failed in LIS_routing_init")
+                        "ESMF_AttributeSet: " // &
+                        "Temporal Correlation Scale failed in " // &
+                        "LIS_routing_init")
 
                    call ESMF_AttributeSet(pertField,"X Correlation Scale",&
                         routing_pert%xcorr(order(i)), rc=status)
                    call LIS_verify(status,&
-                        "ESMF_AttributeSet: X Correlation Scale failed in LIS_routing_init")
+                        "ESMF_AttributeSet: " // &
+                        "X Correlation Scale failed in LIS_routing_init")
 
                    call ESMF_AttributeSet(pertField,"Y Correlation Scale",&
                         routing_pert%ycorr(order(i)), rc=status)
                    call LIS_verify(status,&
-                        "ESMF_AttributeSet: Y Correlation Scale failed in LIS_routing_init")
+                        "ESMF_AttributeSet: " // &
+                        "Y Correlation Scale failed in LIS_routing_init")
 
                    call ESMF_AttributeSet(pertField,&
                         "Cross Correlation Strength",&
                         ccorr(i,:), itemCount=LIS_rc%nstvars(k),&
                         rc=status)
                    call LIS_verify(status,&
-                        "ESMF_AttributeSet: Cross Correlation Strength failed in LIS_routing_init")
+                        "ESMF_AttributeSet: " // &
+                        "Cross Correlation Strength failed in " // &
+                        "LIS_routing_init")
 
                 enddo
                 deallocate(pertobjs)
@@ -3706,7 +3860,8 @@ contains
        if(HYMAP3_routing_struc(n)%catchment_active)then
           if(Routing_DAvalid.or.LIS_rc%nperts>0)then
              write(LIS_logunit,*) &
-                  '[ERR] Catchment routing with routing DA/perturbation is not yet validated'
+                  '[ERR] Catchment routing with routing DA/perturbation ' // &
+                  'is not yet validated'
              call LIS_endrun()
           endif
           if(HYMAP3_routing_struc(n)%vecflag==1)then
@@ -3719,7 +3874,9 @@ contains
                   HYMAP3_routing_struc(n)%enable2waycpl/=0.or. &
                   HYMAP3_routing_struc(n)%evapflag/=0)then
                 write(LIS_logunit,*) &
-                     '[ERR] Vector domain: reservoir, bifurcation, insertion, urban, 2-way and evaporation operators require reach-ID adaptation'
+                     '[ERR] Vector domain: reservoir, bifurcation, ' // &
+                     'insertion, urban, 2-way and evaporation operators ' // &
+                     'require reach-ID adaptation'
                 call LIS_endrun()
              endif
              call HYMAP3_vector_build_runoff_mapping(n)
@@ -3727,10 +3884,12 @@ contains
              call HYMAP3_activate_catchment(n)
           endif
           call HYMAP3_network_build(n)
-          if(HYMAP3_routing_struc(n)%flowtype==4)call HYMAP3_network_build_urban(n)
+          if(HYMAP3_routing_struc(n)%flowtype==4) &
+               call HYMAP3_network_build_urban(n)
           call HYMAP3_network_build_operator_map(n)
           HYMAP3_routing_struc(n)%catchment_initialized=.true.
-          write(LIS_logunit,*) '[INFO] HYMAP3 active catchment MPI rank/elements', &
+          write(LIS_logunit,*) &
+               '[INFO] HYMAP3 active catchment MPI rank/elements', &
                LIS_localPet, HYMAP3_routing_struc(n)%nseqall
        endif
     enddo
@@ -3746,7 +3905,8 @@ contains
              call HYMAP3_report_decomposition(n)
           else
              write(LIS_logunit,*) &
-                  '[WARN] HYMAP3 decomposition NetCDF map requires a gridded domain'
+                  '[WARN] HYMAP3 decomposition NetCDF map requires a ' // &
+                  'gridded domain'
           endif
        enddo
     endif
@@ -3767,7 +3927,8 @@ contains
     ng=LIS_rc%glbnroutinggrid(n)
     nl=size(HYMAP3_routing_struc(n)%catchment_transfer%recv_gid)
     if(nl<1)then
-       write(LIS_logunit,*) '[ERR] Empty active catchment processor',LIS_localPet
+       write(LIS_logunit,*) '[ERR] Empty active catchment processor', &
+            LIS_localPet
        call LIS_endrun()
     endif
     allocate(HYMAP3_routing_struc(n)%catchment_rect_index(ng))
@@ -3784,7 +3945,8 @@ contains
           iy=HYMAP3_routing_struc(n)%seqy_glb(idx)+LIS_nss_halo_ind(n,p+1)-1
           gid=HYMAP3_routing_struc(n)%sindex(ix,iy)
           if(gid<1.or.gid>ng)then
-             write(LIS_logunit,*) '[ERR] Bad original rectangular global ID',p,idx,gid
+             write(LIS_logunit,*) '[ERR] Bad original rectangular global ID', &
+                  p,idx,gid
              call LIS_endrun()
           endif
           if(HYMAP3_routing_struc(n)%catchment_rect_index(gid)/=0)then
@@ -3795,7 +3957,8 @@ contains
        enddo
     enddo
     if(any(HYMAP3_routing_struc(n)%catchment_rect_index<1))then
-       write(LIS_logunit,*) '[ERR] Missing rectangular global ID in catchment mapping'
+       write(LIS_logunit,*) &
+            '[ERR] Missing rectangular global ID in catchment mapping'
        call LIS_endrun()
     endif
     allocate(HYMAP3_routing_struc(n)%catchment_counts(0:LIS_npes-1), &
@@ -3946,21 +4109,26 @@ contains
     if(allocated(HYMAP3_routing_struc(n)%fldstomax)) &
          call HYMAP3_catchment_reorder3(n,HYMAP3_routing_struc(n)%fldstomax)
     if(allocated(HYMAP3_routing_struc(n)%fldonlystomax)) &
-         call HYMAP3_catchment_reorder3(n,HYMAP3_routing_struc(n)%fldonlystomax)
+         call HYMAP3_catchment_reorder3(n, &
+         HYMAP3_routing_struc(n)%fldonlystomax)
 
     ! Only after ALL rectangular fields have been moved may their indices
     ! change. The original rectangular coordinates are retained above.
     deallocate(HYMAP3_routing_struc(n)%seqx,HYMAP3_routing_struc(n)%seqy)
     allocate(HYMAP3_routing_struc(n)%seqx(nl),HYMAP3_routing_struc(n)%seqy(nl))
     deallocate(HYMAP3_routing_struc(n)%next,HYMAP3_routing_struc(n)%outlet)
-    allocate(HYMAP3_routing_struc(n)%next(nl),HYMAP3_routing_struc(n)%outlet(nl))
+    allocate(HYMAP3_routing_struc(n)%next(nl), &
+         HYMAP3_routing_struc(n)%outlet(nl))
     do i=1,nl
        gid=HYMAP3_routing_struc(n)%catchment_transfer%recv_gid(i)
        k=HYMAP3_routing_struc(n)%catchment_transfer%recv_local(i)
-       HYMAP3_routing_struc(n)%seqx(k)=HYMAP3_routing_struc(n)%catchment_gx(gid)
-       HYMAP3_routing_struc(n)%seqy(k)=HYMAP3_routing_struc(n)%catchment_gy(gid)
+       HYMAP3_routing_struc(n)%seqx(k)= &
+            HYMAP3_routing_struc(n)%catchment_gx(gid)
+       HYMAP3_routing_struc(n)%seqy(k)= &
+            HYMAP3_routing_struc(n)%catchment_gy(gid)
        HYMAP3_routing_struc(n)%next(k)=HYMAP3_routing_struc(n)%next_glb(gid)
-       HYMAP3_routing_struc(n)%outlet(k)=HYMAP3_routing_struc(n)%outlet_glb(gid)
+       HYMAP3_routing_struc(n)%outlet(k)= &
+            HYMAP3_routing_struc(n)%outlet_glb(gid)
     enddo
     HYMAP3_routing_struc(n)%nseqall=nl
   end subroutine HYMAP3_activate_catchment
@@ -3977,7 +4145,10 @@ contains
     integer, allocatable, intent(inout) :: var(:)
     integer, allocatable :: all_rect(:),new(:)
     integer :: i,gid,iloc,status
-    if(size(var)/=LIS_rc%nroutinggrid(n))error stop 'catchment integer field shape'
+
+    !FIXME Use LIS_endrun
+    if(size(var)/=LIS_rc%nroutinggrid(n)) &
+         error stop 'catchment integer field shape'
     allocate(all_rect(LIS_rc%glbnroutinggrid(n)))
 #if (defined SPMD)
     call MPI_ALLGATHERV(var,LIS_rc%nroutinggrid(n),MPI_INTEGER,all_rect, &
@@ -4007,6 +4178,7 @@ contains
     if(size(var)/=LIS_rc%nroutinggrid(n))then
        write(*,*) '[ERR] Catchment parameter/state size mismatch', &
             size(var),LIS_rc%nroutinggrid(n)
+       ! FIXME Use LIS_endrun
        error stop 1
     endif
     allocate(all_rect(LIS_rc%glbnroutinggrid(n)))
@@ -4033,7 +4205,8 @@ contains
     real, allocatable, intent(inout) :: var(:,:)
     real, allocatable :: new(:,:),column(:)
     integer :: j
-    allocate(new(size(HYMAP3_routing_struc(n)%catchment_transfer%recv_gid),size(var,2)))
+    allocate(new(size(HYMAP3_routing_struc(n)%catchment_transfer%recv_gid), &
+         size(var,2)))
     do j=1,size(var,2)
        allocate(column(size(var,1)))
        column=var(:,j)
@@ -4079,8 +4252,10 @@ contains
     allocate(input(size(grid,1),size(grid,2),1),output(1,size(vector)))
     input(:,:,1)=grid
     call HYMAP3_catchment_forward(HYMAP3_routing_struc(n)%catchment_transfer, &
-         HYMAP3_routing_struc(n)%catchment_gx,HYMAP3_routing_struc(n)%catchment_gy, &
-         LIS_ews_halo_ind(n,LIS_localPet+1),LIS_nss_halo_ind(n,LIS_localPet+1), &
+         HYMAP3_routing_struc(n)%catchment_gx,&
+         HYMAP3_routing_struc(n)%catchment_gy, &
+         LIS_ews_halo_ind(n,LIS_localPet+1), &
+         LIS_nss_halo_ind(n,LIS_localPet+1), &
          input,output,ierr)
     if(ierr/=0)then
        write(LIS_logunit,*) '[ERR] Catchment grid-to-vector MPI transfer',ierr
@@ -4104,8 +4279,10 @@ contains
     allocate(input(1,size(vector)),output(size(grid,1),size(grid,2),1))
     input(1,:)=vector
     call HYMAP3_catchment_reverse(HYMAP3_routing_struc(n)%catchment_transfer, &
-         HYMAP3_routing_struc(n)%catchment_gx,HYMAP3_routing_struc(n)%catchment_gy, &
-         LIS_ews_halo_ind(n,LIS_localPet+1),LIS_nss_halo_ind(n,LIS_localPet+1), &
+         HYMAP3_routing_struc(n)%catchment_gx, &
+         HYMAP3_routing_struc(n)%catchment_gy, &
+         LIS_ews_halo_ind(n,LIS_localPet+1), &
+         LIS_nss_halo_ind(n,LIS_localPet+1), &
          input,output,real(HYMAP3_routing_struc(n)%imis),ierr)
     if(ierr/=0)then
        write(LIS_logunit,*) '[ERR] Catchment vector-to-grid MPI transfer',ierr
@@ -4126,13 +4303,15 @@ contains
 
     if(HYMAP3_routing_struc(n)%catchment_preview_flag/=1)return
     if(m<1.or.m>size(HYMAP3_routing_struc(n)%catchment_runoff,2))then
-       write(LIS_logunit,*) '[ERR] HYMAP3 catchment forcing: invalid ensemble',m
+       write(LIS_logunit,*) &
+            '[ERR] HYMAP3 catchment forcing: invalid ensemble',m
        call LIS_endrun()
     endif
     if(any(shape(runoff_grid)/=shape(baseflow_grid)).or. &
          size(runoff_grid,1)/=LIS_rc%lnc(n).or. &
          size(runoff_grid,2)/=LIS_rc%lnr(n))then
-       write(LIS_logunit,*) '[ERR] HYMAP3 catchment forcing: invalid grid shape'
+       write(LIS_logunit,*) &
+            '[ERR] HYMAP3 catchment forcing: invalid grid shape'
        call LIS_endrun()
     endif
     allocate(grid(LIS_rc%lnc(n),LIS_rc%lnr(n),2))
@@ -4213,7 +4392,8 @@ contains
        call LIS_endrun()
     endif
     if(LIS_masterproc)write(LIS_logunit,*) &
-         '[INFO] Native vector: reaches, processors, river-link cuts ',ng,LIS_npes,ncut
+         '[INFO] Native vector: reaches, processors, river-link cuts ', &
+         ng,LIS_npes,ncut
   end subroutine HYMAP3_vector_prepare_native
 
   !ag(23Nov2026) Build sparse area-constrained forcing once; the target
@@ -4228,27 +4408,33 @@ contains
     real(kind=8) :: dx,dy,latitude,radius
     character(256) :: message
     nx=LIS_rc%gnc(n);ny=LIS_rc%gnr(n)
-    allocate(lis_area(nx*ny),target(HYMAP3_routing_struc(n)%vector_global_count))
+    allocate(lis_area(nx*ny), &
+         target(HYMAP3_routing_struc(n)%vector_global_count))
     radius=6371000.d0
     !ag(23Nov2026) LIS uses gridDesc(n,1)=0 for latitude/longitude.
     ! Do not assume projected dx/dy are physical metres; a projected
     ! LIS grid will need actual per-cell areas before vector mapping.
     if(nint(LIS_rc%gridDesc(n,1))/=0)then
-       write(LIS_logunit,*) '[ERR] Vector runoff allocation currently supports latitude-longitude LIS grids only'
+       write(LIS_logunit,*) &
+            '[ERR] Vector runoff allocation currently supports ' // &
+            'latitude-longitude LIS grids only'
        call LIS_endrun()
     endif
     if(.not.allocated(LIS_domain(n)%glat))then
-       write(LIS_logunit,*) '[ERR] Vector runoff allocation requires LIS global cell latitudes'
+       write(LIS_logunit,*) &
+            '[ERR] Vector runoff allocation requires LIS global cell latitudes'
        call LIS_endrun()
     endif
     if(size(LIS_domain(n)%glat)/=nx*ny)then
-       write(LIS_logunit,*) '[ERR] Vector runoff allocation: LIS global lat size mismatch'
+       write(LIS_logunit,*) &
+            '[ERR] Vector runoff allocation: LIS global lat size mismatch'
        call LIS_endrun()
     endif
     dx=abs(dble(LIS_rc%gridDesc(n,9)))
     dy=abs(dble(LIS_rc%gridDesc(n,10)))
     if(dx<=0.d0.or.dy<=0.d0)then
-       write(LIS_logunit,*) '[ERR] Vector runoff mapping: LIS grid spacing missing'
+       write(LIS_logunit,*) &
+            '[ERR] Vector runoff mapping: LIS grid spacing missing'
        call LIS_endrun()
     endif
     do j=1,nx*ny
@@ -4270,8 +4456,10 @@ contains
        write(LIS_logunit,*) '[ERR] Native vector area mapping: ',trim(message)
        call LIS_endrun()
     endif
-    write(LIS_logunit,*) '[INFO] Native vector runoff mapping rank / recv edges', &
-         LIS_localPet,size(HYMAP3_routing_struc(n)%vector_area_transfer%recv_gid)
+    write(LIS_logunit,*) &
+         '[INFO] Native vector runoff mapping rank / recv edges', &
+         LIS_localPet, &
+         size(HYMAP3_routing_struc(n)%vector_area_transfer%recv_gid)
   end subroutine HYMAP3_vector_build_runoff_mapping
 
   !ag(23Nov2026) Redistribute raw LIS runoff/baseflow via the existing
@@ -4290,7 +4478,8 @@ contains
     real, allocatable :: input(:,:,:),edges(:,:),output(:,:)
     real(kind=8), allocatable :: global_flow(:,:),model_area(:)
     allocate(input(size(tmpr,1),size(tmpr,2),2), &
-         edges(2,size(HYMAP3_routing_struc(n)%vector_area_transfer%recv_gid)), &
+         edges(2, &
+         size(HYMAP3_routing_struc(n)%vector_area_transfer%recv_gid)), &
          output(2,size(runoff)),global_flow(2,size(runoff)), &
          model_area(size(runoff)))
     input(:,:,1)=tmpr;input(:,:,2)=tmpb
@@ -4981,7 +5170,8 @@ contains
     if(file_exists) then
        !get name of station files
        write(LIS_logunit,*) &
-            '[INFO] [read_sea_level_header] get stations info: name and coordinates'
+            '[INFO] [read_sea_level_header] get stations info: ' // &
+            'name and coordinates'
        write(LIS_logunit,*)'[INFO] [read_sea_level_header] ',yheader,inst
        ftn = LIS_getNextUnitNumber()
        open(ftn,file=trim(yheader), status='old')
@@ -5191,7 +5381,8 @@ contains
   !ag(27Apr2020)
   ! ================================================
   !======================================================================
-  !ag (21Nov2026) Reservoir cold start: NEW ROUTINES ONLY; legacy code retained.
+  !ag (21Nov2026) Reservoir cold start: NEW ROUTINES ONLY; legacy code
+  ! retained.
   ! Set Yassin reservoir cells to the water-surface elevation corresponding
   ! to their max_sto and extend that level upstream through connected cells.
   ! This is an initial condition, NOT a time-stepping or water-balance flux.
@@ -5276,8 +5467,10 @@ contains
        local_bed=HYMAP3_routing_struc(n)%elevtn - &
             HYMAP3_routing_struc(n)%rivhgt(:,m)
        call HYMAP3_coldstart_gather(n,local_bed,bed)
-       call HYMAP3_coldstart_gather(n,HYMAP3_routing_struc(n)%rivwth(:,m),width)
-       call HYMAP3_coldstart_gather(n,HYMAP3_routing_struc(n)%rivstomax(:,m),rcap)
+       call HYMAP3_coldstart_gather(n,HYMAP3_routing_struc(n)%rivwth(:,m), &
+            width)
+       call HYMAP3_coldstart_gather(n,HYMAP3_routing_struc(n)%rivstomax(:,m), &
+            rcap)
        do iz=1,nz
           call HYMAP3_coldstart_gather(n, &
                HYMAP3_routing_struc(n)%fldstomax(:,iz,m),fcap(:,iz))
@@ -5315,7 +5508,8 @@ contains
           enddo
           nactive=count(valid)
           write(LIS_logunit,*) &
-               '[INFO] Yassin coldstart: nest/member/reservoirs/wet cells/volume m3:', &
+               '[INFO] Yassin coldstart: ' // &
+               'nest/member/reservoirs/wet cells/volume m3:', &
                n,m,nactive,nwet,sumvol
        endif
 #if (defined SPMD)
@@ -5329,7 +5523,8 @@ contains
     deallocate(local_bed,targets,valid,levels)
   end subroutine HYMAP3_init_reservoir_coldstart
 
-  !ag (21Nov2026) Reservoir cold start: MPI-compatible global gather with serial fallback.
+  !ag (21Nov2026) Reservoir cold start: MPI-compatible global gather with
+  ! serial fallback.
   subroutine HYMAP3_coldstart_gather(n,local,global)
     use LIS_coreMod
     implicit none
@@ -5348,7 +5543,8 @@ contains
 #endif
   end subroutine HYMAP3_coldstart_gather
 
-  !ag (21Nov2026) Reservoir cold start: Invert an observed reservoir volume/elevation curve.
+  !ag (21Nov2026) Reservoir cold start: Invert an observed reservoir
+  ! volume/elevation curve.
   ! Extrapolate linearly only outside its tabulated volume range, and warn.
   subroutine HYMAP3_coldstart_capacity_elevation(ncurve,volumes,heights, &
        capacity,target,valid)
@@ -5389,7 +5585,8 @@ contains
     if(.not.valid)target=-huge(1.d0)
   end subroutine HYMAP3_coldstart_capacity_elevation
 
-  !ag (21Nov2026) Reservoir cold start: Reverse-network breadth-first search, global IDs.
+  !ag (21Nov2026) Reservoir cold start: Reverse-network breadth-first search,
+  ! global IDs.
   ! Each reservoir is a barrier to backwater from a DIFFERENT dam. Walking
   ! stops where the upstream channel bed reaches the imposed water level.
   ! Zero/-9/invalid downstream pointers are never dereferenced. Cycle safe.
@@ -5497,11 +5694,9 @@ contains
 #if (defined SPMD)
     call MPI_ALLGATHERV(var,&
          LIS_rc%nroutinggrid(n),&
-         ! MPI_REAL,tmpvar,&
          MPI_INTEGER,tmpvar,&
          LIS_routing_gdeltas(n,:),&
          LIS_routing_goffsets(n,:),&
-         ! MPI_REAL,LIS_mpi_comm,status)
          MPI_INTEGER,LIS_mpi_comm,status)
 #else
     ! An identity copy provides the serial equivalent of MPI_ALLGATHERV.
@@ -5574,35 +5769,40 @@ contains
       else
       ! Rebuild the global-index-to-owner table once from LIS' existing
       ! rank-order sequence. The full arrays are NOT gathered per timestep.
-      do p=0,np-1
-         do k=1,LIS_routing_gdeltas(n,p)
-            idx=k+LIS_routing_goffsets(n,p)
-            ix=HYMAP3_routing_struc(n)%seqx_glb(idx)+ &
-                 LIS_ews_halo_ind(n,p+1)-1
-            iy=HYMAP3_routing_struc(n)%seqy_glb(idx)+ &
-                 LIS_nss_halo_ind(n,p+1)-1
-            if(ix<1.or.ix>LIS_rc%gnc(n).or. &
-                 iy<1.or.iy>LIS_rc%gnr(n))then
-               write(LIS_logunit,*) '[ERR] network MPI: grid coordinates outside domain',p,k,ix,iy
-               call LIS_endrun()
-            endif
-            gid=HYMAP3_routing_struc(n)%sindex(ix,iy)
-            if(gid<1.or.gid>ng)then
-               write(LIS_logunit,*) '[ERR] network MPI: invalid global river index',p,k,gid
-               call LIS_endrun()
-            endif
-            if(plan%owner(gid)/=-1)then
-               write(LIS_logunit,*) '[ERR] network MPI: duplicate river ownership',gid
-               call LIS_endrun()
-            endif
-            plan%owner(gid)=p
-            plan%gl2local(gid)=k
-            if(p==rank)plan%local2gl(k)=gid
+         do p=0,np-1
+            do k=1,LIS_routing_gdeltas(n,p)
+               idx=k+LIS_routing_goffsets(n,p)
+               ix=HYMAP3_routing_struc(n)%seqx_glb(idx)+ &
+                    LIS_ews_halo_ind(n,p+1)-1
+               iy=HYMAP3_routing_struc(n)%seqy_glb(idx)+ &
+                    LIS_nss_halo_ind(n,p+1)-1
+               if(ix<1.or.ix>LIS_rc%gnc(n).or. &
+                    iy<1.or.iy>LIS_rc%gnr(n))then
+                  write(LIS_logunit,*) &
+                       '[ERR] network MPI: grid coordinates outside domain', &
+                       p,k,ix,iy
+                  call LIS_endrun()
+               endif
+               gid=HYMAP3_routing_struc(n)%sindex(ix,iy)
+               if(gid<1.or.gid>ng)then
+                  write(LIS_logunit,*) &
+                       '[ERR] network MPI: invalid global river index',p,k,gid
+                  call LIS_endrun()
+               endif
+               if(plan%owner(gid)/=-1)then
+                  write(LIS_logunit,*) &
+                       '[ERR] network MPI: duplicate river ownership',gid
+                  call LIS_endrun()
+               endif
+               plan%owner(gid)=p
+               plan%gl2local(gid)=k
+               if(p==rank)plan%local2gl(k)=gid
+            enddo
          enddo
-      enddo
       endif  !ag(22Nov2026) active catchment ownership / original rectangles
       if(any(plan%owner<0).or.any(plan%local2gl<1))then
-         write(LIS_logunit,*) '[ERR] network MPI: incomplete LIS ownership mapping'
+         write(LIS_logunit,*) &
+              '[ERR] network MPI: incomplete LIS ownership mapping'
          call LIS_endrun()
       endif
 
@@ -5615,7 +5815,8 @@ contains
          if(HYMAP3_routing_struc(n)%outlet_glb(gid)/=0)cycle
          gd=HYMAP3_routing_struc(n)%next_glb(gid)
          if(gd<1.or.gd>ng)then
-            write(LIS_logunit,*) '[ERR] network MPI: invalid downstream river ID',gid,gd
+            write(LIS_logunit,*) &
+                 '[ERR] network MPI: invalid downstream river ID',gid,gd
             call LIS_endrun()
          endif
          sr=plan%owner(gid)
@@ -5713,7 +5914,8 @@ contains
       allocate(plan%depth_old_riv(nl),plan%depth_old_fld(nl))
       allocate(plan%down_halo(8,plan%nout))
       plan%initialized=.true.
-      write(LIS_logunit,*) '[INFO] HYMAP3 network MPI rank/outgoing/incoming',rank, &
+      write(LIS_logunit,*) &
+           '[INFO] HYMAP3 network MPI rank/outgoing/incoming',rank, &
            plan%nout,plan%nin
     end associate
   end subroutine HYMAP3_network_build
@@ -5751,16 +5953,19 @@ contains
       if(HYMAP3_routing_struc(n)%resopflag>0)then
          do i=1,HYMAP3_routing_struc(n)%nresop
             call mark(HYMAP3_routing_struc(n)%resoploc_glb(i),'dam')
-            call mark(HYMAP3_routing_struc(n)%resoploc_dwn_glb(i),'dam downstream')
+            call mark(HYMAP3_routing_struc(n)%resoploc_dwn_glb(i), &
+                 'dam downstream')
          enddo
       endif
       if(HYMAP3_routing_struc(n)%managflag==1)then
          do i=1,HYMAP3_routing_struc(n)%nmanag
             gid=HYMAP3_routing_struc(n)%managloc(i,1)
             call mark(gid,'management source')
-            call mark(HYMAP3_routing_struc(n)%managloc(i,2),'management diversion')
+            call mark(HYMAP3_routing_struc(n)%managloc(i,2), &
+                 'management diversion')
             if(gid>=1.and.gid<=ng)then
-               call mark(HYMAP3_routing_struc(n)%next_glb(gid),'management downstream')
+               call mark(HYMAP3_routing_struc(n)%next_glb(gid), &
+                    'management downstream')
             endif
          enddo
       endif
@@ -5769,7 +5974,8 @@ contains
             gid=HYMAP3_routing_struc(n)%insertloc(i)
             call mark(gid,'gauge source')
             if(gid>=1.and.gid<=ng)then
-               call mark(HYMAP3_routing_struc(n)%next_glb(gid),'gauge downstream')
+               call mark(HYMAP3_routing_struc(n)%next_glb(gid), &
+                    'gauge downstream')
             endif
          enddo
       endif
@@ -5820,7 +6026,8 @@ contains
     implicit none
     integer, intent(in) :: n
     real, intent(in) :: rivelv(:),rivdph(:),rivdph_pre(:),rivsto(:),fldsto(:)
-    real, intent(in) :: runoff(:),sfcelv(:),rivout(:),fldout(:),rivinf(:),fldinf(:)
+    real, intent(in) :: runoff(:),sfcelv(:),rivout(:),fldout(:),rivinf(:), &
+         fldinf(:)
     real, intent(out) :: states(:,:)
     real, allocatable :: sendbuf(:,:)
     integer :: p, k, loc, idx, nr
@@ -5831,7 +6038,8 @@ contains
 #endif
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(size(states,1)/=11.or.size(states,2)/=plan%noperator)then
-         write(LIS_logunit,*) '[ERR] network MPI: operator receive shape mismatch'
+         write(LIS_logunit,*) &
+              '[ERR] network MPI: operator receive shape mismatch'
          call LIS_endrun()
       endif
       nr=0
@@ -5841,7 +6049,8 @@ contains
             if(plan%op_count(p)==0)cycle
             nr=nr+1
             call MPI_IRECV(states(1,plan%op_off(p)+1), &
-                 11*plan%op_count(p),MPI_REAL,p,22530,LIS_mpi_comm,req(nr),ierr)
+                 11*plan%op_count(p),MPI_REAL,p,22530,LIS_mpi_comm,req(nr), &
+                 ierr)
             if(ierr/=MPI_SUCCESS)call LIS_endrun()
          enddo
       endif
@@ -5978,7 +6187,8 @@ contains
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(.not.plan%initialized.or.size(halo,2)/=plan%nout.or. &
            size(halo,1)/=8)then
-         write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: bad downstream halo',LIS_localPet
+         write(LIS_logunit,*) &
+              '[ERR] HYMAP3 network MPI: bad downstream halo',LIS_localPet
          call LIS_endrun()
       endif
       do k=1,plan%nin
@@ -5995,7 +6205,9 @@ contains
          call MPI_IRECV(halo(1,plan%out_off(p)+1), &
               8*plan%out_count(p),MPI_REAL,p,22510,LIS_mpi_comm,req(nr),ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: IRECV state failed',LIS_localPet,ierr
+            write(LIS_logunit,*) &
+                 '[ERR] HYMAP3 network MPI: IRECV state failed', &
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       enddo
@@ -6005,14 +6217,18 @@ contains
          call MPI_ISEND(plan%state_sendbuf(1,plan%in_off(p)+1), &
               8*plan%in_count(p),MPI_REAL,p,22510,LIS_mpi_comm,req(nr),ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: ISEND state failed',LIS_localPet,ierr
+            write(LIS_logunit,*) &
+                 '[ERR] HYMAP3 network MPI: ISEND state failed', &
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       enddo
       if(nr>0)then
          call MPI_WAITALL(nr,req,statuses,ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: WAITALL state failed',LIS_localPet,ierr
+            write(LIS_logunit,*) &
+                 '[ERR] HYMAP3 network MPI: WAITALL state failed', &
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       endif
@@ -6039,7 +6255,8 @@ contains
 #endif
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(.not.plan%initialized)then
-         write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: plan not initialized',LIS_localPet
+         write(LIS_logunit,*) &
+              '[ERR] HYMAP3 network MPI: plan not initialized',LIS_localPet
          call LIS_endrun()
       endif
       do k=1,plan%nout
@@ -6054,7 +6271,9 @@ contains
          call MPI_IRECV(plan%flux_recvbuf(1,plan%in_off(p)+1), &
               2*plan%in_count(p),MPI_REAL,p,22511,LIS_mpi_comm,req(nr),ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: IRECV flux failed',LIS_localPet,ierr
+            write(LIS_logunit,*) &
+                 '[ERR] HYMAP3 network MPI: IRECV flux failed', &
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       enddo
@@ -6064,14 +6283,18 @@ contains
          call MPI_ISEND(plan%flux_sendbuf(1,plan%out_off(p)+1), &
               2*plan%out_count(p),MPI_REAL,p,22511,LIS_mpi_comm,req(nr),ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: ISEND flux failed',LIS_localPet,ierr
+            write(LIS_logunit,*) &
+                 '[ERR] HYMAP3 network MPI: ISEND flux failed', &
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       enddo
       if(nr>0)then
          call MPI_WAITALL(nr,req,statuses,ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: WAITALL flux failed',LIS_localPet,ierr
+            write(LIS_logunit,*) &
+                 '[ERR] HYMAP3 network MPI: WAITALL flux failed', &
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       endif
@@ -6088,7 +6311,8 @@ contains
             else
                islot=plan%remote_up_slot(gid)
                if(islot<1)then
-                  write(LIS_logunit,*) '[ERR] HYMAP3 network MPI: missing remote tributary', &
+                  write(LIS_logunit,*) &
+                       '[ERR] HYMAP3 network MPI: missing remote tributary', &
                        LIS_localPet,gid
                   call LIS_endrun()
                endif
@@ -6116,12 +6340,14 @@ contains
 
     ng=LIS_rc%glbnroutinggrid(n)
     nl=LIS_rc%nroutinggrid(n)
-    if(HYMAP3_routing_struc(n)%catchment_active)nl=HYMAP3_routing_struc(n)%nseqall
+    if(HYMAP3_routing_struc(n)%catchment_active) &
+         nl=HYMAP3_routing_struc(n)%nseqall
     np=LIS_npes
     rank=LIS_localPet
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(.not.plan%initialized)then
-         write(LIS_logunit,*) '[ERR] urban network MPI: river owner map absent',rank
+         write(LIS_logunit,*) &
+              '[ERR] urban network MPI: river owner map absent',rank
          call LIS_endrun()
       endif
       allocate(plan%urban_out_count(0:np-1),plan%urban_in_count(0:np-1))
@@ -6132,7 +6358,8 @@ contains
          gd=HYMAP3_routing_struc(n)%next_glb(gid)
          if(gd<=0)cycle
          if(gd>ng)then
-            write(LIS_logunit,*) '[ERR] urban network MPI: invalid NEXT_GLB',gid,gd
+            write(LIS_logunit,*) &
+                 '[ERR] urban network MPI: invalid NEXT_GLB',gid,gd
             call LIS_endrun()
          endif
          sr=plan%owner(gid)
@@ -6252,7 +6479,8 @@ contains
 #endif
     associate(plan => HYMAP3_routing_struc(n)%network)
       if(.not.plan%urban_initialized)then
-         write(LIS_logunit,*) '[ERR] HYMAP3 urban MPI: drainage map absent',LIS_localPet
+         write(LIS_logunit,*) &
+              '[ERR] HYMAP3 urban MPI: drainage map absent',LIS_localPet
          call LIS_endrun()
       endif
       do k=1,plan%urban_nout
@@ -6264,9 +6492,12 @@ contains
          p=plan%urban_in_peer(ipeer)
          nr=nr+1
          call MPI_IRECV(plan%urban_recvbuf(plan%urban_in_off(p)+1), &
-              plan%urban_in_count(p),MPI_REAL,p,22512,LIS_mpi_comm,req(nr),ierr)
+              plan%urban_in_count(p),MPI_REAL,p,22512,LIS_mpi_comm,req(nr),&
+              ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] urban MPI: IRECV failed',LIS_localPet,ierr
+            write(LIS_logunit,*) &
+                 '[ERR] urban MPI: IRECV failed',&
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       enddo
@@ -6274,16 +6505,19 @@ contains
          p=plan%urban_out_peer(ipeer)
          nr=nr+1
          call MPI_ISEND(plan%urban_sendbuf(plan%urban_out_off(p)+1), &
-              plan%urban_out_count(p),MPI_REAL,p,22512,LIS_mpi_comm,req(nr),ierr)
+              plan%urban_out_count(p),MPI_REAL,p,22512,LIS_mpi_comm, &
+              req(nr),ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] urban MPI: ISEND failed',LIS_localPet,ierr
+            write(LIS_logunit,*) '[ERR] urban MPI: ISEND failed', &
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       enddo
       if(nr>0)then
          call MPI_WAITALL(nr,req,statuses,ierr)
          if(ierr/=MPI_SUCCESS)then
-            write(LIS_logunit,*) '[ERR] urban MPI: WAITALL failed',LIS_localPet,ierr
+            write(LIS_logunit,*) '[ERR] urban MPI: WAITALL failed', &
+                 LIS_localPet,ierr
             call LIS_endrun()
          endif
       endif
@@ -6298,7 +6532,8 @@ contains
             else
                islot=plan%urban_remote_up_slot(gid)
                if(islot<1)then
-                  write(LIS_logunit,*) '[ERR] urban MPI: unmapped drainage source', &
+                  write(LIS_logunit,*) &
+                       '[ERR] urban MPI: unmapped drainage source', &
                        LIS_localPet,gid
                   call LIS_endrun()
                endif
@@ -6542,68 +6777,102 @@ contains
     !----------------------------
     ! Inputs
     !----------------------------
-    integer, intent(in) :: npts                   ! number of input points to match
-    real*8,  intent(in) :: pt_lon(npts)           ! point longitudes [deg]
-    real*8,  intent(in) :: pt_lat(npts)           ! point latitudes  [deg]
-    real*8,  intent(in) :: pt_darea(npts)         ! point drainage areas (same units as cell_darea)
+    integer, intent(in) :: npts              ! number of input points to match
+    real*8,  intent(in) :: pt_lon(npts)      ! point longitudes [deg]
+    real*8,  intent(in) :: pt_lat(npts)      ! point latitudes  [deg]
+    real*8,  intent(in) :: pt_darea(npts)    ! point drainage areas
+                                             ! (same units as cell_darea)
 
-    integer, intent(in) :: ncells                 ! number of candidate grid cells
-    real*8,  intent(in) :: cell_lon(ncells)       ! cell outlet longitudes [deg]
-    real*8,  intent(in) :: cell_lat(ncells)       ! cell outlet latitudes  [deg]
-    real*8,  intent(in) :: cell_darea(ncells)     ! cell drainage areas (same units as pt_darea)
+    integer, intent(in) :: ncells            ! number of candidate grid cells
+    real*8,  intent(in) :: cell_lon(ncells)  ! cell outlet longitudes [deg]
+    real*8,  intent(in) :: cell_lat(ncells)  ! cell outlet latitudes  [deg]
+    real*8,  intent(in) :: cell_darea(ncells) ! cell drainage areas
+                                              ! (same units as pt_darea)
 
-    integer, intent(in) :: cell_mask(ncells)      ! per-cell mask (miss_val => excluded cell)
-    integer, intent(in) :: miss_val               ! missing value flag (used for mask and point-data missing)
+    integer, intent(in) :: cell_mask(ncells)  ! per-cell mask
+                                              ! (miss_val => excluded cell)
+    integer, intent(in) :: miss_val           ! missing value flag
+                                              ! (used for mask and
+                                              ! point-data missing)
 
-    real*8,  intent(in) :: dist_max_deg           ! max allowed point-cell distance [deg]
-    real*8,  intent(in) :: area_frac_tol          ! fractional area tolerance (0.2 => ±20%)
-    real*8,  intent(in) :: w_dist                 ! score weight for distance term
-    real*8,  intent(in) :: w_area                 ! score weight for log-area mismatch term
+    real*8,  intent(in) :: dist_max_deg       ! max allowed point-cell
+                                              ! distance [deg]
+    real*8,  intent(in) :: area_frac_tol      ! fractional area tolerance
+                                              ! (0.2 => ±20%)
+    real*8,  intent(in) :: w_dist             ! score weight for distance term
+    real*8,  intent(in) :: w_area             ! score weight for log-area
+                                              ! mismatch term
 
     !----------------------------
     ! Outputs
     !----------------------------
-    integer, intent(out) :: nmatch                ! number of matched point-cell pairs
-    integer, intent(out) :: pt_idx_work(npts)     ! matched point indices (valid in 1..nmatch)
-    integer, intent(out) :: cell_idx_work(npts)   ! matched cell indices  (valid in 1..nmatch)
+    integer, intent(out) :: nmatch                ! number of matched
+                                                  ! point-cell pairs
+    integer, intent(out) :: pt_idx_work(npts)     ! matched point indices
+                                                  ! (valid in 1..nmatch)
+    integer, intent(out) :: cell_idx_work(npts)   ! matched cell indices
+                                                  ! (valid in 1..nmatch)
 
     !----------------------------
     ! Local parameters
     !----------------------------
-    integer, parameter :: kmax = 8                ! number of candidate cells retained per point
-    real*8,  parameter :: huge_r8 = 1.0d300       ! large number for initialization
+    integer, parameter :: kmax = 8                ! number of candidate cells
+                                                  ! retained per point
+    real*8,  parameter :: huge_r8 = 1.0d300       ! large number for
+                                                  ! initialization
 
     !----------------------------
     ! Local variables
     !----------------------------
-    real*8  :: lon_min, lon_max                   ! eligible-cell bbox longitude limits [deg]
-    real*8  :: lat_min, lat_max                   ! eligible-cell bbox latitude  limits [deg]
-    real*8  :: log_area_tol                       ! log-space tolerance = log(1+area_frac_tol)
+    real*8  :: lon_min, lon_max                   ! eligible-cell bbox
+                                                  ! longitude limits [deg]
+    real*8  :: lat_min, lat_max                   ! eligible-cell bbox
+                                                  ! latitude  limits [deg]
+    real*8  :: log_area_tol                       ! log-space tolerance =
+                                                  !  log(1+area_frac_tol)
 
-    integer :: ip, ic                             ! loop indices for points/cells
-    real*8  :: dlon, dlat, ddeg                   ! lon/lat deltas and planar distance [deg]
+    integer :: ip, ic                             ! loop indices for
+                                                  ! points/cells
+    real*8  :: dlon, dlat, ddeg                   ! lon/lat deltas and planar
+                                                  ! distance [deg]
     real*8  :: la                                 ! abs(log(Acell/Apt))
     real*8  :: score                              ! candidate match score
-    logical :: valid_pt                           ! point has valid lon/lat/area
-    logical :: in_domain                          ! point lies inside eligible-cell bbox
+    logical :: valid_pt                           ! point has valid
+                                                  ! lon/lat/area
+    logical :: in_domain                          ! point lies inside
+                                                  ! eligible-cell bbox
 
-    integer :: iter, iter_max                     ! conflict-resolution iteration control
-    logical :: changed                            ! any assignment changed in an iteration
-    integer :: pick_ic                            ! candidate cell chosen for current attempt
-    integer :: loser                              ! displaced point index when a cell is stolen
+    integer :: iter, iter_max                     ! conflict-resolution
+                                                  ! iteration control
+    logical :: changed                            ! any assignment changed in
+                                                  ! an iteration
+    integer :: pick_ic                            ! candidate cell chosen for
+                                                  ! current attempt
+    integer :: loser                              ! displaced point index when
+                                                  ! a cell is stolen
 
-    logical, allocatable :: valid_cell(:)         ! true for eligible/unmasked cells
+    logical, allocatable :: valid_cell(:)         ! true for eligible/unmasked
+                                                  ! cells
 
-    integer, allocatable :: cand_cell(:,:)        ! candidate cell indices per point (top-kmax)
-    real*8,  allocatable :: cand_score(:,:)       ! candidate scores per point (top-kmax)
-    integer, allocatable :: cand_n(:)             ! number of stored candidates per point
-    integer, allocatable :: pt_choice(:)          ! current candidate rank being tried per point
+    integer, allocatable :: cand_cell(:,:)        ! candidate cell indices per
+                                                  ! point (top-kmax)
+    real*8,  allocatable :: cand_score(:,:)       ! candidate scores per point
+                                                  ! (top-kmax)
+    integer, allocatable :: cand_n(:)             ! number of stored
+                                                  ! candidates per point
+    integer, allocatable :: pt_choice(:)          ! current candidate rank
+                                                  ! being tried per point
 
-    integer, allocatable :: cell_owner(:)         ! cell_owner(ic)=point index owning cell ic (0 if none)
-    real*8,  allocatable :: cell_score(:)         ! best score achieved for each cell (by its owner)
+    integer, allocatable :: cell_owner(:)         ! cell_owner(ic)=point
+                                                  ! index owning cell ic
+                                                  ! (0 if none)
+    real*8,  allocatable :: cell_score(:)         ! best score achieved for
+                                                  ! each cell (by its owner)
 
-    integer, allocatable :: pt_best_cell(:)       ! assigned cell for each point (0 if none)
-    logical, allocatable :: pt_assigned(:)        ! assignment status for each point
+    integer, allocatable :: pt_best_cell(:)       ! assigned cell for each
+                                                  ! point (0 if none)
+    logical, allocatable :: pt_assigned(:)        ! assignment status for each
+                                                  ! point
 
     !----------------------------
     ! Basic checks
@@ -6632,7 +6901,9 @@ contains
     valid_cell(:) = (cell_mask(:) /= miss_val)
 
     if (.not. any(valid_cell)) then
-      write(LIS_logunit,*) '[ERR] HYMAP3_match_points: all cells are masked (no eligible cells).'
+       write(LIS_logunit,*) &
+            '[ERR] HYMAP3_match_points: all cells are masked ' // &
+            '(no eligible cells).'
       call LIS_endrun()
     endif
 
@@ -6661,39 +6932,39 @@ contains
     !------------------------------------------------------------
     do ip = 1, npts
 
-      valid_pt = .true.
-      if (pt_lon(ip)   == dble(miss_val)) valid_pt = .false.
-      if (pt_lat(ip)   == dble(miss_val)) valid_pt = .false.
-      if (pt_darea(ip) == dble(miss_val)) valid_pt = .false.
-      if (.not. valid_pt) cycle
-      if (pt_darea(ip) <= 0.0d0) cycle
+       valid_pt = .true.
+       if (pt_lon(ip)   == dble(miss_val)) valid_pt = .false.
+       if (pt_lat(ip)   == dble(miss_val)) valid_pt = .false.
+       if (pt_darea(ip) == dble(miss_val)) valid_pt = .false.
+       if (.not. valid_pt) cycle
+       if (pt_darea(ip) <= 0.0d0) cycle
 
-      in_domain = .true.
-      if (pt_lon(ip) < lon_min) in_domain = .false.
-      if (pt_lon(ip) > lon_max) in_domain = .false.
-      if (pt_lat(ip) < lat_min) in_domain = .false.
-      if (pt_lat(ip) > lat_max) in_domain = .false.
-      if (.not. in_domain) cycle
+       in_domain = .true.
+       if (pt_lon(ip) < lon_min) in_domain = .false.
+       if (pt_lon(ip) > lon_max) in_domain = .false.
+       if (pt_lat(ip) < lat_min) in_domain = .false.
+       if (pt_lat(ip) > lat_max) in_domain = .false.
+       if (.not. in_domain) cycle
 
-      do ic = 1, ncells
+       do ic = 1, ncells
 
-        if (.not. valid_cell(ic)) cycle
-        if (cell_darea(ic) <= 0.0d0) cycle
+          if (.not. valid_cell(ic)) cycle
+          if (cell_darea(ic) <= 0.0d0) cycle
 
-        dlon = cell_lon(ic) - pt_lon(ip)
-        dlat = cell_lat(ic) - pt_lat(ip)
-        ddeg = sqrt(dlon*dlon + dlat*dlat)
-        if (ddeg > dist_max_deg) cycle
+          dlon = cell_lon(ic) - pt_lon(ip)
+          dlat = cell_lat(ic) - pt_lat(ip)
+          ddeg = sqrt(dlon*dlon + dlat*dlat)
+          if (ddeg > dist_max_deg) cycle
 
-        la = abs(log(cell_darea(ic) / pt_darea(ip)))
-        if (la > log_area_tol) cycle
+          la = abs(log(cell_darea(ic) / pt_darea(ip)))
+          if (la > log_area_tol) cycle
 
-        score = w_dist * ddeg + w_area * la
+          score = w_dist * ddeg + w_area * la
 
-        call HYMAP3_insert_candidate_topk( &
-             ic, score, kmax, cand_n(ip), cand_cell(ip,:), cand_score(ip,:))
+          call HYMAP3_insert_candidate_topk( &
+               ic, score, kmax, cand_n(ip), cand_cell(ip,:), cand_score(ip,:))
 
-      enddo
+       enddo
 
     enddo
 
@@ -6706,56 +6977,56 @@ contains
     changed = .true.
     do while (changed)
 
-      changed = .false.
-      iter = iter + 1
-      if (iter > iter_max) exit
+       changed = .false.
+       iter = iter + 1
+       if (iter > iter_max) exit
 
-      do ip = 1, npts
+       do ip = 1, npts
 
-        if (pt_assigned(ip)) cycle
-        if (cand_n(ip) < 1) cycle
-        if (pt_choice(ip) > cand_n(ip)) cycle
+          if (pt_assigned(ip)) cycle
+          if (cand_n(ip) < 1) cycle
+          if (pt_choice(ip) > cand_n(ip)) cycle
 
-        pick_ic = cand_cell(ip, pt_choice(ip))
-        score   = cand_score(ip, pt_choice(ip))
+          pick_ic = cand_cell(ip, pt_choice(ip))
+          score   = cand_score(ip, pt_choice(ip))
 
-        if (pick_ic < 1) then
-          pt_choice(ip) = pt_choice(ip) + 1
-          changed = .true.
-          cycle
-        endif
+          if (pick_ic < 1) then
+             pt_choice(ip) = pt_choice(ip) + 1
+             changed = .true.
+             cycle
+          endif
 
-        if (cell_owner(pick_ic) == 0) then
+          if (cell_owner(pick_ic) == 0) then
 
-          cell_owner(pick_ic) = ip
-          cell_score(pick_ic) = score
-          pt_best_cell(ip)    = pick_ic
-          pt_assigned(ip)     = .true.
-          changed = .true.
+             cell_owner(pick_ic) = ip
+             cell_score(pick_ic) = score
+             pt_best_cell(ip)    = pick_ic
+             pt_assigned(ip)     = .true.
+             changed = .true.
 
-        else if (score < cell_score(pick_ic)) then
+          else if (score < cell_score(pick_ic)) then
 
-          loser = cell_owner(pick_ic)
+             loser = cell_owner(pick_ic)
 
-          cell_owner(pick_ic) = ip
-          cell_score(pick_ic) = score
-          pt_best_cell(ip)    = pick_ic
-          pt_assigned(ip)     = .true.
+             cell_owner(pick_ic) = ip
+             cell_score(pick_ic) = score
+             pt_best_cell(ip)    = pick_ic
+             pt_assigned(ip)     = .true.
 
-          pt_assigned(loser)  = .false.
-          pt_best_cell(loser) = 0
-          pt_choice(loser)    = pt_choice(loser) + 1
+             pt_assigned(loser)  = .false.
+             pt_best_cell(loser) = 0
+             pt_choice(loser)    = pt_choice(loser) + 1
 
-          changed = .true.
+             changed = .true.
 
-        else
+          else
 
-          pt_choice(ip) = pt_choice(ip) + 1
-          changed = .true.
+             pt_choice(ip) = pt_choice(ip) + 1
+             changed = .true.
 
-        endif
+          endif
 
-      enddo
+       enddo
 
     enddo
 
@@ -6764,20 +7035,21 @@ contains
     !------------------------------------------------------------
     nmatch = 0
     do ip = 1, npts
-      if (pt_assigned(ip)) then
-        nmatch = nmatch + 1
-        pt_idx_work(nmatch)   = ip
-        cell_idx_work(nmatch) = pt_best_cell(ip)
-      endif
+       if (pt_assigned(ip)) then
+          nmatch = nmatch + 1
+          pt_idx_work(nmatch)   = ip
+          cell_idx_work(nmatch) = pt_best_cell(ip)
+       endif
     enddo
 
     do ip = nmatch+1, npts
-      pt_idx_work(ip)   = 0
-      cell_idx_work(ip) = 0
+       pt_idx_work(ip)   = 0
+       cell_idx_work(ip) = 0
     enddo
 
     deallocate(valid_cell)
-    deallocate(cand_cell, cand_score, cand_n, pt_choice, cell_owner, cell_score, pt_best_cell, pt_assigned)
+    deallocate(cand_cell, cand_score, cand_n, pt_choice, cell_owner, &
+         cell_score, pt_best_cell, pt_assigned)
 
   end subroutine HYMAP3_match_points
 
@@ -6798,7 +7070,8 @@ contains
   !  25 Jan 2026: Initial version.
   !
   !EOP
-  subroutine HYMAP3_pack_matches(nwork, nmatch, pt_idx_work, cell_idx_work, pt_idx, cell_idx)
+  subroutine HYMAP3_pack_matches(nwork, nmatch, pt_idx_work, cell_idx_work, &
+       pt_idx, cell_idx)
 
     use LIS_logMod
     implicit none
@@ -6806,16 +7079,22 @@ contains
     !----------------------------
     ! Dummy arguments (inputs)
     !----------------------------
-    integer, intent(in) :: nwork                 ! size of work arrays (typically npts)
-    integer, intent(in) :: nmatch                ! number of valid matches in work arrays
-    integer, intent(in) :: pt_idx_work(nwork)    ! work point indices (valid in 1..nmatch)
-    integer, intent(in) :: cell_idx_work(nwork)  ! work cell indices  (valid in 1..nmatch)
+    integer, intent(in) :: nwork                 ! size of work arrays
+                                                 ! (typically npts)
+    integer, intent(in) :: nmatch                ! number of valid matches in
+                                                 ! work arrays
+    integer, intent(in) :: pt_idx_work(nwork)    ! work point indices
+                                                 ! (valid in 1..nmatch)
+    integer, intent(in) :: cell_idx_work(nwork)  ! work cell indices
+                                                 ! (valid in 1..nmatch)
 
     !----------------------------
     ! Dummy arguments (outputs)
     !----------------------------
-    integer, intent(out) :: pt_idx(nmatch)       ! packed point indices (size nmatch)
-    integer, intent(out) :: cell_idx(nmatch)     ! packed cell indices  (size nmatch)
+    integer, intent(out) :: pt_idx(nmatch)       ! packed point indices
+                                                 ! (size nmatch)
+    integer, intent(out) :: cell_idx(nmatch)     ! packed cell indices
+                                                 ! (size nmatch)
 
     !----------------------------
     ! Local variables
@@ -6850,7 +7129,8 @@ contains
   !  25 Jan 2026: Initial version.
   !
   !EOP
-  subroutine HYMAP3_insert_candidate_topk(cell_id, score, kmax, ncur, cells, scores)
+  subroutine HYMAP3_insert_candidate_topk(cell_id, score, kmax, ncur, cells, &
+       scores)
 
     implicit none
 
@@ -6860,9 +7140,12 @@ contains
     integer, intent(in) :: kmax                 ! max list length
 
     ! In/out
-    integer, intent(inout) :: ncur              ! current number of stored candidates
-    integer, intent(inout) :: cells(kmax)       ! candidate cell indices (sorted by score)
-    real*8,  intent(inout) :: scores(kmax)      ! candidate scores (ascending)
+    integer, intent(inout) :: ncur              ! current number of stored
+                                                ! candidates
+    integer, intent(inout) :: cells(kmax)       ! candidate cell indices
+                                                ! (sorted by score)
+    real*8,  intent(inout) :: scores(kmax)      ! candidate scores
+                                                ! (ascending)
 
     ! Locals
     integer :: j, pos
@@ -6941,14 +7224,19 @@ contains
           write(LIS_logunit,*) '[ERR] Native vector decomposition count:',ierr
           call LIS_endrun()
        endif
-       write(LIS_logunit,*) '[INFO] Native vector decomposition: reaches/ranks/cross-rank links', &
+       write(LIS_logunit,*) &
+            '[INFO] Native vector decomposition: ' // &
+            'reaches/ranks/cross-rank links', &
             ng,np,ncatch
        do p=0,np-1
-          write(LIS_logunit,'(a,5i12)') '[INFO] Native vector rank/cells/out/in/boundary ', &
+          write(LIS_logunit,'(a,5i12)') &
+               '[INFO] Native vector rank/cells/out/in/boundary ', &
                p,cload(p+1),cout(p+1),cin(p+1),ccell(p+1)
        enddo
        if(HYMAP3_routing_struc(n)%decomposition_nc_flag==1) &
-            write(LIS_logunit,*) '[WARN] Gridded decomposition NetCDF disabled for vector input; see 1D history'
+            write(LIS_logunit,*) &
+            '[WARN] Gridded decomposition NetCDF disabled for vector ' // &
+            'input; see 1D history'
        return
     endif
     allocate(rect_owner(ng),rload(np),rout(np),rin(np),rcell(np),rflag(ng))
@@ -6957,14 +7245,16 @@ contains
          LIS_ews_ind(n,:),LIS_ewe_ind(n,:), &
          LIS_nss_ind(n,:),LIS_nse_ind(n,:),rect_owner,ierr,message)
     if(ierr/=0)then
-       write(LIS_logunit,*) '[ERR] HYMAP3 decomposition rectangular map: ',trim(message)
+       write(LIS_logunit,*) &
+            '[ERR] HYMAP3 decomposition rectangular map: ',trim(message)
        call LIS_endrun()
     endif
     call HYMAP3_decomp_count(HYMAP3_routing_struc(n)%next_glb, &
          HYMAP3_routing_struc(n)%outlet_glb,rect_owner,np, &
          rload,rout,rin,rcell,rflag,nrect,ierr)
     if(ierr/=0)then
-       write(LIS_logunit,*) '[ERR] HYMAP3 decomposition rectangular count:',ierr
+       write(LIS_logunit,*) &
+            '[ERR] HYMAP3 decomposition rectangular count:',ierr
        call LIS_endrun()
     endif
     hascatch=allocated(HYMAP3_routing_struc(n)%catchment_owner)
@@ -6975,7 +7265,8 @@ contains
             HYMAP3_routing_struc(n)%catchment_owner,np, &
             cload,cout,cin,ccell,cflag,ncatch,ierr)
        if(ierr/=0)then
-          write(LIS_logunit,*) '[ERR] HYMAP3 decomposition catchment count:',ierr
+          write(LIS_logunit,*) &
+               '[ERR] HYMAP3 decomposition catchment count:',ierr
           call LIS_endrun()
        endif
     endif
@@ -6984,20 +7275,30 @@ contains
     else
        method='rectangular'
     endif
-    write(LIS_logunit,*) '[INFO] HYMAP3 decomposition: nest/mode/ranks/river cells', &
+    write(LIS_logunit,*) &
+         '[INFO] HYMAP3 decomposition: nest/mode/ranks/river cells', &
          n,trim(method),np,ng
-    write(LIS_logunit,*) '[INFO] HYMAP3 decomposition RECTANGULAR: total cross-rank river links',nrect
-    write(LIS_logunit,*) '[INFO] HYMAP3 decomposition RECTANGULAR: rank / river cells / out links / in links / unique boundary cells'
+    write(LIS_logunit,*) &
+         '[INFO] HYMAP3 decomposition RECTANGULAR: ' // &
+         'total cross-rank river links',nrect
+    write(LIS_logunit,*) &
+         '[INFO] HYMAP3 decomposition RECTANGULAR: ' // &
+         'rank / river cells / out links / in links / unique boundary cells'
     do p=0,np-1
-       write(LIS_logunit,'(a,5i12)') '[INFO] HYMAP3 decomposition rectangular ', &
+       write(LIS_logunit,'(a,5i12)') &
+            '[INFO] HYMAP3 decomposition rectangular ', &
             p,rload(p+1),rout(p+1),rin(p+1),rcell(p+1)
     enddo
     if(hascatch)then
-       write(LIS_logunit,*) '[INFO] HYMAP3 decomposition CATCHMENT: total cross-rank river links',ncatch
        write(LIS_logunit,*) &
-            '[INFO] HYMAP3 decomposition CATCHMENT: rank / cells / out links / in links / boundary cells'
+            '[INFO] HYMAP3 decomposition CATCHMENT: ' // &
+            'total cross-rank river links',ncatch
+       write(LIS_logunit,*) &
+            '[INFO] HYMAP3 decomposition CATCHMENT: ' // &
+            'rank / cells / out links / in links / boundary cells'
        do p=0,np-1
-          write(LIS_logunit,'(a,5i12)') '[INFO] HYMAP3 decomposition catchment   ', &
+          write(LIS_logunit,'(a,5i12)') &
+               '[INFO] HYMAP3 decomposition catchment   ', &
                p,cload(p+1),cout(p+1),cin(p+1),ccell(p+1)
        enddo
        if(nrect>0)then
@@ -7005,7 +7306,9 @@ contains
                '[INFO] HYMAP3 decomposition cross-rank link reduction: ', &
                100.0*real(nrect-ncatch)/real(nrect),' percent'
        else
-          write(LIS_logunit,*) '[INFO] HYMAP3 decomposition: zero rectangular cuts; reduction undefined'
+          write(LIS_logunit,*) &
+               '[INFO] HYMAP3 decomposition: zero rectangular cuts; ' // &
+               'reduction undefined'
        endif
     endif
     if(HYMAP3_routing_struc(n)%decomposition_nc_flag/=1)return
@@ -7027,7 +7330,8 @@ contains
        else
           call HYMAP3_decomp_write_nc(trim(outfile), &
                HYMAP3_routing_struc(n)%sindex, &
-               HYMAP3_routing_struc(n)%catchment_owner,cflag,ierr,errmsg=nc_error)
+               HYMAP3_routing_struc(n)%catchment_owner,cflag,ierr, &
+               errmsg=nc_error)
        endif
     else
        if(allocated(LIS_domain(n)%glon).and.allocated(LIS_domain(n)%glat))then
@@ -7036,17 +7340,21 @@ contains
                LIS_domain(n)%glon,LIS_domain(n)%glat,nc_error)
        else
           call HYMAP3_decomp_write_nc(trim(outfile), &
-               HYMAP3_routing_struc(n)%sindex,rect_owner,rflag,ierr,errmsg=nc_error)
+               HYMAP3_routing_struc(n)%sindex,rect_owner,rflag,ierr, &
+               errmsg=nc_error)
        endif
     endif
     if(ierr/=0)then
        !ag(23Nov2026) Optional diagnostics should not terminate a valid
        ! simulation if the filesystem or NetCDF library rejects the file.
-       write(LIS_logunit,*) '[WARN] HYMAP3 decomposition NetCDF not written:',trim(outfile)
-       write(LIS_logunit,*) '[WARN] NetCDF diagnostic: ',trim(nc_error),' (',ierr,')'
+       write(LIS_logunit,*) &
+            '[WARN] HYMAP3 decomposition NetCDF not written:',trim(outfile)
+       write(LIS_logunit,*) &
+            '[WARN] NetCDF diagnostic: ',trim(nc_error),' (',ierr,')'
        return
     endif
-    write(LIS_logunit,*) '[INFO] HYMAP3 decomposition NetCDF written:',trim(outfile)
+    write(LIS_logunit,*) '[INFO] HYMAP3 decomposition NetCDF written:', &
+         trim(outfile)
   end subroutine HYMAP3_report_decomposition
 
 end module HYMAP3_routingMod

@@ -18,7 +18,8 @@ contains
   ! or number of MPI messages exchanged for the routing physics.
   ! Flag per river element: 0 = local only, 1 = remote downstream,
   ! 2 = remote upstream, 3 = both. Outlets are not counted as links.
-  subroutine HYMAP3_decomp_count(next,outlet,owner,np,load,nout,nin,ncell,flag,ncut,ierr)
+  subroutine HYMAP3_decomp_count(next,outlet,owner,np,load,nout,nin,ncell, &
+       flag,ncut,ierr)
     implicit none
     integer, intent(in) :: next(:),outlet(:),owner(:),np
     integer, intent(out) :: load(:),nout(:),nin(:),ncell(:),flag(:),ncut,ierr
@@ -139,16 +140,19 @@ contains
     st=nf90_def_var(ncid,'processor_id',NF90_INT,(/dx,dy/),pid)
     if(st/=nf90_noerr)goto 900
     stage='nf90_put_att processor long_name'
-    st=nf90_put_att(ncid,pid,'long_name','MPI rank owning HyMAP routing grid cell')
+    st=nf90_put_att(ncid,pid,'long_name', &
+         'MPI rank owning HyMAP routing grid cell')
     if(st/=nf90_noerr)goto 900
     stage='nf90_put_att processor _FillValue'
     st=nf90_put_att(ncid,pid,'_FillValue',-1)
     if(st/=nf90_noerr)goto 900
     stage='nf90_def_var cross_processor_connection'
-    st=nf90_def_var(ncid,'cross_processor_connection',NF90_INT,(/dx,dy/),linkid)
+    st=nf90_def_var(ncid,'cross_processor_connection',NF90_INT,(/dx,dy/), &
+         linkid)
     if(st/=nf90_noerr)goto 900
     stage='nf90_put_att connection long_name'
-    st=nf90_put_att(ncid,linkid,'long_name','Hydrologic link to another MPI processor')
+    st=nf90_put_att(ncid,linkid,'long_name', &
+         'Hydrologic link to another MPI processor')
     if(st/=nf90_noerr)goto 900
     stage='nf90_put_att connection flag_values'
     st=nf90_put_att(ncid,linkid,'flag_values',(/0,1,2,3/))

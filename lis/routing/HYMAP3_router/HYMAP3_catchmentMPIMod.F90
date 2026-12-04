@@ -53,7 +53,8 @@ contains
     if(ierr/=0)ierr=120+ierr
   end subroutine HYMAP3_catchment_forward
 
-  subroutine HYMAP3_catchment_reverse(plan,gx,gy,west,south,vector,grid,imis,ierr)
+  subroutine HYMAP3_catchment_reverse(plan,gx,gy,west,south,vector,grid, &
+       imis,ierr)
     type(HYMAP3_catchment_transfer_dec), intent(inout) :: plan
     integer, intent(in) :: gx(:),gy(:),west,south
     real, intent(in) :: vector(:,:),imis

@@ -31,7 +31,8 @@ contains
   ! Use HyMAP's existing global sindex grid to avoid allocating a
   ! replicated nx*ny temporary processor grid on every MPI rank.
   ! This is O(Ngrid + Nriver) work and O(Nriver) additional memory.
-  subroutine HYMAP3_catchment_map_sources(sindex,np,xstart,xend,ystart,yend,source,ierr,message)
+  subroutine HYMAP3_catchment_map_sources(sindex,np,xstart,xend, &
+       ystart,yend,source,ierr,message)
     integer, intent(in) :: sindex(:,:),np
     integer, intent(in) :: xstart(:),xend(:),ystart(:),yend(:)
     integer, intent(out) :: source(:),ierr
@@ -80,7 +81,8 @@ contains
     endif
   end subroutine HYMAP3_catchment_map_sources
 
-  subroutine HYMAP3_catchment_build_transfer(source,owner,np,rank,plan,ierr,message)
+  subroutine HYMAP3_catchment_build_transfer(source,owner,np,rank,plan,ierr, &
+       message)
     integer, intent(in) :: source(:),owner(:),np,rank
     type(HYMAP3_catchment_transfer_dec), intent(out) :: plan
     integer, intent(out) :: ierr
@@ -106,7 +108,8 @@ contains
     plan%recv_count=0
     do i=1,n
        if(source(i)==rank)plan%send_count(owner(i))=plan%send_count(owner(i))+1
-       if(owner(i)==rank)plan%recv_count(source(i))=plan%recv_count(source(i))+1
+       if(owner(i)==rank)plan%recv_count(source(i))= &
+            plan%recv_count(source(i))+1
     enddo
     plan%send_offset(0)=0
     plan%recv_offset(0)=0
@@ -182,7 +185,8 @@ contains
     integer :: i,k
     integer, allocatable :: seen(:)
     ierr=0
-    if(size(buffer,1)/=size(vector,1).or.size(buffer,2)/=size(plan%recv_gid).or. &
+    if(size(buffer,1)/=size(vector,1).or. &
+         size(buffer,2)/=size(plan%recv_gid).or. &
          size(vector,2)/=size(plan%recv_gid))then
        ierr=1
        return
@@ -209,7 +213,8 @@ contains
     integer, intent(out) :: ierr
     integer :: i,k
     ierr=0
-    if(size(buffer,1)/=size(vector,1).or.size(buffer,2)/=size(plan%recv_gid).or. &
+    if(size(buffer,1)/=size(vector,1).or. &
+         size(buffer,2)/=size(plan%recv_gid).or. &
          size(vector,2)/=size(plan%recv_gid))then
        ierr=1
        return
@@ -224,7 +229,8 @@ contains
     enddo
   end subroutine HYMAP3_catchment_pack_vector
 
-  subroutine HYMAP3_catchment_unpack_grid(plan,gx,gy,west,south,buffer,grid,imis,ierr)
+  subroutine HYMAP3_catchment_unpack_grid(plan,gx,gy,west,south,buffer,grid,&
+       imis,ierr)
     type(HYMAP3_catchment_transfer_dec), intent(in) :: plan
     integer, intent(in) :: gx(:),gy(:),west,south
     real, intent(in) :: buffer(:,:),imis

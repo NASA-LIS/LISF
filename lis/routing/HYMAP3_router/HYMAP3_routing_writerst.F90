@@ -353,26 +353,30 @@ subroutine HYMAP3_writeGlobalHeader_restart(ftn, n,&
         call LIS_verify(nf90_def_dim(ftn,'ntiles',&
              LIS_rc%glbnroutinggrid(n),&
              dimID(1)),&
-             'nf90_def_dim failed for ntiles in HYMAP3_writeGlobalHeader_restart')
+             'nf90_def_dim failed for ntiles in ' // &
+             'HYMAP3_writeGlobalHeader_restart')
 
         if(HYMAP3_routing_struc(n)%bifflag==1)then
            call LIS_verify(nf90_def_dim(ftn,'nbif',&
                 HYMAP3_routing_struc(n)%nbif,&
                 dimID_bif(1)),&
-                'nf90_def_dim failed for nbif in HYMAP3_writeGlobalHeader_restart')
+                'nf90_def_dim failed for nbif in ' // &
+                'HYMAP3_writeGlobalHeader_restart')
         endif
 
      else
         call LIS_verify(nf90_def_dim(ftn,'ntiles',&
              LIS_rc%glbnroutinggrid(n)*LIS_rc%nensem(n),&
              dimID(1)),&
-             'nf90_def_dim failed for ntiles in HYMAP3_writeGlobalHeader_restart')
+             'nf90_def_dim failed for ntiles in ' // &
+             'HYMAP3_writeGlobalHeader_restart')
 
         if(HYMAP3_routing_struc(n)%bifflag==1)then
            call LIS_verify(nf90_def_dim(ftn,'nbif',&
                 HYMAP3_routing_struc(n)%nbif*LIS_rc%nensem(n),&
                 dimID_bif(1)),&
-                'nf90_def_dim failed for nbif in HYMAP3_writeGlobalHeader_restart')
+                'nf90_def_dim failed for nbif in ' // &
+                'HYMAP3_writeGlobalHeader_restart')
         endif
      endif
      call LIS_verify(nf90_put_att(ftn,NF90_GLOBAL,"missing_value", &
@@ -807,7 +811,8 @@ subroutine HYMAP3_writevar_restart_ens(ftn, n, var, varid)
   ! member-interleaved NetCDF layout; no processor-order dependence.
   if(HYMAP3_routing_struc(n)%catchment_active)then
      allocate(global_member(LIS_rc%glbnroutinggrid(n)))
-     if(LIS_masterproc)allocate(gtmp(LIS_rc%glbnroutinggrid(n)*LIS_rc%nensem(n)))
+     if(LIS_masterproc) &
+          allocate(gtmp(LIS_rc%glbnroutinggrid(n)*LIS_rc%nensem(n)))
      do m=1,LIS_rc%nensem(n)
         call HYMAP3_gather_tiles(n,var(:,m),global_member)
         if(LIS_masterproc)then

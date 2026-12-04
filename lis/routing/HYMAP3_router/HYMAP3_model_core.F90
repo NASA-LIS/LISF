@@ -71,43 +71,66 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   real,    intent(in)  :: dt           !time step length [s]
   integer, intent(in)  :: n
   integer, intent(in)  :: it           !sub time step
-  integer, intent(in)  :: nseqall      !length of 1D sequnece for river and mouth
-  integer, intent(in)  :: nz           !number of stages in the sub-grid discretization
-  integer, intent(in)  :: linres       !linear reservoir flag: 1 - use linear reservoirs; or 0 - do not use
-  integer, intent(in)  :: evapflag     !evaporation flag: 1 - do not compute ; or 2 - compute evapotation in floodplains
-  integer, intent(in)  :: resopflag    !reservoir operation flag: 1 - simulate reservoirs (it requires additional data)
-  integer, intent(in)  :: floodflag    !floodplain dynamics flag: 1 - simulate floodplain dynamics; or 2 - do not simulate floodplain dynamics
+  integer, intent(in)  :: nseqall      !length of 1D sequence for river
+                                       ! and mouth
+  integer, intent(in)  :: nz           !number of stages in the sub-grid
+                                       ! discretization
+  integer, intent(in)  :: linres       !linear reservoir flag:
+                                       ! 1 - use linear reservoirs; or
+                                       ! 0 - do not use
+  integer, intent(in)  :: evapflag     !evaporation flag:
+                                       ! 1- do not compute ; or
+                                       ! 2 - compute evapotation in floodplains
+  integer, intent(in)  :: resopflag    !reservoir operation flag:
+                                       ! 1 - simulate reservoirs (it requires
+                                       ! additional data)
+  integer, intent(in)  :: floodflag    !floodplain dynamics flag:
+                                       ! 1 - simulate floodplain dynamics; or
+                                       ! 2 - do not simulate floodplain
+                                       !   dynamics
   integer, intent(in)  :: dwiflag      !deep water infiltration flag
   real,    intent(in)  :: mis         !real undefined value
   real,    intent(in)  :: grv
-  real,    intent(in)  :: slpmin                !minimum river slope [-]
-  integer, intent(in)  :: outlet(nseqall)       !outlet flag: 0 - river; 1 - ocean
+  real,    intent(in)  :: slpmin             !minimum river slope [-]
+  integer, intent(in)  :: outlet(nseqall)    !outlet flag: 0 - river; 1 - ocean
   integer, intent(in)  :: next(nseqall)         !point downstream horizontal
   real,    intent(in)  :: elevtn(nseqall)       !river bed elevation [m]
   real,    intent(in)  :: nxtdst(nseqall)       !distance to the next grid [m]
   real,    intent(in)  :: grarea(nseqall)       !area of the grid [m^2]
   real,    intent(in)  :: fldgrd(nseqall,nz)    !floodplain gradient [-]
-  real,    intent(in)  :: fldman(nseqall)       !maning coefficient for floodplains [-]
+  real,    intent(in)  :: fldman(nseqall)       !maning coefficient for
+                                                ! floodplains [-]
   real,    intent(in)  :: fldhgt(nseqall,nz)    !floodplain height [m]
-  real,    intent(in)  :: fldstomax(nseqall,nz) !maximum floodplain storage [m3]
-  real,    intent(in)  :: rivman(nseqall)       !maning coefficient for rivers [-]
+  real,    intent(in)  :: fldstomax(nseqall,nz) !maximum floodplain
+                                                ! storage [m3]
+  real,    intent(in)  :: rivman(nseqall)       !maning coefficient for
+                                                ! rivers [-]
   real,    intent(in)  :: rivelv(nseqall)       !elevation of river bed [m]
   real,    intent(in)  :: rivstomax(nseqall)    !maximum river storage [m3]
   real,    intent(in)  :: rivlen(nseqall)       !river length [m]
   real,    intent(in)  :: rivwth(nseqall)       !river width [m]
-  real,    intent(in)  :: rivhgt(nseqall)       !river heihgt [m]
+  real,    intent(in)  :: rivhgt(nseqall)       !river height [m]
   real,    intent(in)  :: rivare(nseqall)       !river surface area [m2]
-  real,    intent(in)  :: trnoff(nseqall)       !runoff   concentration time parameter [day]
-  real,    intent(in)  :: tbsflw(nseqall)       !baseflow concentration time parameter [day]
+  real,    intent(in)  :: trnoff(nseqall)       !runoff   concentration time
+                                                ! parameter [day]
+  real,    intent(in)  :: tbsflw(nseqall)       !baseflow concentration time
+                                                ! parameter [day]
   real,    intent(in)  :: cntime(nseqall)       !concentration time [s]
   real,    intent(inout) :: runoff0(nseqall)      !input runoff [mm.idt-1]
   real,    intent(inout) :: basflw0(nseqall)      !input baseflow [mm.idt-1]
-  real,    intent(in)  :: flowmap(nseqall)      !river flow type map: 1 - kinematic; 2 - diffusive; 3 - inertial
+  real,    intent(in)  :: flowmap(nseqall)      !river flow type map:
+                                                ! 1 - kinematic;
+                                                ! 2 - diffusive;
+                                                ! 3 - inertial
   real,    intent(in)  :: evpdif(nseqall)
-  real,    intent(in)  :: bsfdwi_ratio(nseqall) !deep water infiltration ratio from baseflow [-]
-  real,    intent(in)  :: rnfdwi_ratio(nseqall) !deep water infiltration ratio from surface runoff [-]
-  real,    intent(out) :: roffsto(nseqall)      !runoff   reservoir storage [m3]
-  real,    intent(out) :: basfsto(nseqall)      !baseflow reservoir storage [m3]
+  real,    intent(in)  :: bsfdwi_ratio(nseqall) !deep water infiltration ratio
+                                                ! from baseflow [-]
+  real,    intent(in)  :: rnfdwi_ratio(nseqall) !deep water infiltration ratio
+                                                ! from surface runoff [-]
+  real,    intent(out) :: roffsto(nseqall)      !runoff   reservoir
+                                                ! storage [m3]
+  real,    intent(out) :: basfsto(nseqall)      !baseflow reservoir
+                                                ! storage [m3]
   !ag (21Nov2026) Urban network MPI: Storage enters the substep from
   ! the previous state and is read/updated by urban drainage. The original
   ! INTENT(OUT) incorrectly declares it undefined on entry.
@@ -117,7 +140,8 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   real,    intent(out) :: rivdph(nseqall)       !river depth [m]
   real,    intent(out) :: rivvel(nseqall)       !river flow velocity [m/s]
   real,    intent(out) :: rivout(nseqall)       !average river outflow  [m3/s]
-  real,    intent(out) :: evpout(nseqall)       !effective evaporation from floodplains [m3]
+  real,    intent(out) :: evpout(nseqall)       !effective evaporation from
+                                                ! floodplains [m3]
   real,    intent(out) :: fldout(nseqall)       !floodplain outflow  [m3/s]
   real,    intent(out) :: flddph(nseqall)       !floodplain depth [m]
   real,    intent(out) :: fldvel(nseqall)       !floodplain flow velocity [m/s]
@@ -129,11 +153,14 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   real,    intent(out) :: fldout_pre(nseqall)   !previous flood outflow [m3/s]
   real,    intent(out) :: flddph_pre(nseqall)   !previous flood depth [m]
   real,    intent(out) :: fldelv1(nseqall)      !floodplain elevation [m]
-  real,    intent(out) :: bsfdwi(nseqall)      !deep water infiltration from baseflow [mm.idt-1]
-  real,    intent(out) :: rnfdwi(nseqall)      !deep water infiltration from surface runoff [mm.idt-1]
+  real,    intent(out) :: bsfdwi(nseqall)      !deep water infiltration from
+                                               ! baseflow [mm.idt-1]
+  real,    intent(out) :: rnfdwi(nseqall)      !deep water infiltration from
+                                               ! surface runoff [mm.idt-1]
   !ag (27Apr2020)
   !urban drainage variables/parameters
-  integer, intent(in)  :: flowtype     !urban drainage flag: 4 - compute urban drainage
+  integer, intent(in)  :: flowtype     !urban drainage flag:
+                                       ! 4 - compute urban drainage
   real,    intent(in)  :: drvel
   real,    intent(in)  :: drtotwth(nseqall)
   real,    intent(in)  :: drrad
@@ -141,8 +168,10 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   real,    intent(in)  :: drslp
   real,    intent(in)  :: drtotlgh(nseqall)
   real,    intent(in)  :: drnoutlet(nseqall)
-  real,    intent(in)  :: drstomax(nseqall)    !maximum urban drainage water storage capacity [m3]
-  real,    intent(inout)    :: drsto(nseqall)   !urban drainage water storage [m3]
+  real,    intent(in)  :: drstomax(nseqall)    !maximum urban drainage water
+                                               ! storage capacity [m3]
+  real,    intent(inout)    :: drsto(nseqall)  !urban drainage water
+                                               ! storage [m3]
   real,    intent(inout)    :: drout(nseqall)   !urban drainage outflow [m3/s]
   !ag(25feb2023)
   !levee parameters
@@ -153,9 +182,12 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
 
   real                 :: flddph1(nseqall)
   real                 :: fldwth(nseqall)
-  real                 :: runoff(nseqall)     !runoff+baseflow after linear reservoirs [m3/s]
-  real                 :: inflow              !inflow from upstream grid cells [m3/s]
-  real                 :: sfcelv0(nseqall)    !averaged floodplain surface elevation [m]
+  real                 :: runoff(nseqall)     !runoff+baseflow after linear
+                                              ! reservoirs [m3/s]
+  real                 :: inflow              !inflow from upstream grid
+                                              ! cells [m3/s]
+  real                 :: sfcelv0(nseqall)    !averaged floodplain surface
+                                              ! elevation [m]
   integer              :: ic,ic_down,icg,icg_down,icg_down1
   real                 :: rivelv_down
   real                 :: rivsto_down
@@ -180,17 +212,20 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   real, allocatable    :: runoff_glb(:)
 
   !ag (2Mar2020)
-  real                             :: rivinf(nseqall)   !local river inflow  [m3/s]
-  real                             :: fldinf(nseqall)   !local floodplain inflow  [m3/s]
+  real                             :: rivinf(nseqall)   !local river
+                                                        ! inflow [m3/s]
+  real                             :: fldinf(nseqall)   !local floodplain
+                                                        ! inflow  [m3/s]
   real, allocatable    :: rivinf_glb(:)   !global river inflow  [m3/s]
   real, allocatable    :: fldinf_glb(:)   !global floodplain inflow  [m3/s]
   integer              :: iloc(1)
   integer              :: status
 
   real                      :: drinf(nseqall)   !urban drainage inflow  [m3/s]
-  real, allocatable    :: drsto_glb(:)  !global urban drainage water storage  [m3]
+  real, allocatable    :: drsto_glb(:)  !global urban drainage water
+                                        ! storage  [m3]
   real, allocatable    :: drout_glb(:)  !global urban drainage outflow  [m3/s]
-  real, allocatable    :: drinf_glb(:)   !global urban drainage inflow  [m3/s]
+  real, allocatable    :: drinf_glb(:)  !global urban drainage inflow  [m3/s]
 
   !ag (1sep2020)
   !direct insertion
@@ -315,30 +350,30 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
           HYMAP3_routing_struc(n)%network%down_halo)
   else
      !ag (21Nov2026) Network MPI: LEGACY GLOBAL MPI PATH (unchanged).
-       allocate(rivelv_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(rivsto_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(rivdph_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(rivdph_pre_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(fldelv1_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(fldsto_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(flddph1_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(flddph_pre_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(rivout_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(fldout_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(rivinf_glb(LIS_rc%glbnroutinggrid(n)))
-       allocate(fldinf_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(rivelv_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(rivsto_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(rivdph_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(rivdph_pre_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(fldelv1_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(fldsto_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(flddph1_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(flddph_pre_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(rivout_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(fldout_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(rivinf_glb(LIS_rc%glbnroutinggrid(n)))
+     allocate(fldinf_glb(LIS_rc%glbnroutinggrid(n)))
 
-       call HYMAP3_gather_tiles(n,rivelv,rivelv_glb)
-       call HYMAP3_gather_tiles(n,rivsto,rivsto_glb)
-       call HYMAP3_gather_tiles(n,rivdph,rivdph_glb)
-       call HYMAP3_gather_tiles(n,rivdph_pre,rivdph_pre_glb)
-       call HYMAP3_gather_tiles(n,fldelv1,fldelv1_glb)
-       call HYMAP3_gather_tiles(n,fldsto,fldsto_glb)
-       call HYMAP3_gather_tiles(n,flddph1,flddph1_glb)
-       call HYMAP3_gather_tiles(n,flddph_pre,flddph_pre_glb)
+     call HYMAP3_gather_tiles(n,rivelv,rivelv_glb)
+     call HYMAP3_gather_tiles(n,rivsto,rivsto_glb)
+     call HYMAP3_gather_tiles(n,rivdph,rivdph_glb)
+     call HYMAP3_gather_tiles(n,rivdph_pre,rivdph_pre_glb)
+     call HYMAP3_gather_tiles(n,fldelv1,fldelv1_glb)
+     call HYMAP3_gather_tiles(n,fldsto,fldsto_glb)
+     call HYMAP3_gather_tiles(n,flddph1,flddph1_glb)
+     call HYMAP3_gather_tiles(n,flddph_pre,flddph_pre_glb)
 
-       rivinf_glb=0.
-       fldinf_glb=0.
+     rivinf_glb=0.
+     fldinf_glb=0.
   endif
 
   !ag (27Apr2020)
@@ -385,14 +420,22 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
         if(use_network_mpi)then
            down_slot=HYMAP3_routing_struc(n)%network%remote_down_slot(ic)
            if(down_slot>0)then
-              rivelv_down=HYMAP3_routing_struc(n)%network%down_halo(1,down_slot)
-              rivsto_down=HYMAP3_routing_struc(n)%network%down_halo(2,down_slot)
-              rivdph_down=HYMAP3_routing_struc(n)%network%down_halo(3,down_slot)
-              rivdph_pre_down=HYMAP3_routing_struc(n)%network%down_halo(4,down_slot)
-              fldelv1_down=HYMAP3_routing_struc(n)%network%down_halo(5,down_slot)
-              fldsto_down=HYMAP3_routing_struc(n)%network%down_halo(6,down_slot)
-              flddph1_down=HYMAP3_routing_struc(n)%network%down_halo(7,down_slot)
-              flddph_pre_down=HYMAP3_routing_struc(n)%network%down_halo(8,down_slot)
+              rivelv_down= &
+                   HYMAP3_routing_struc(n)%network%down_halo(1,down_slot)
+              rivsto_down= &
+                   HYMAP3_routing_struc(n)%network%down_halo(2,down_slot)
+              rivdph_down= &
+                   HYMAP3_routing_struc(n)%network%down_halo(3,down_slot)
+              rivdph_pre_down= &
+                   HYMAP3_routing_struc(n)%network%down_halo(4,down_slot)
+              fldelv1_down= &
+                   HYMAP3_routing_struc(n)%network%down_halo(5,down_slot)
+              fldsto_down= &
+                   HYMAP3_routing_struc(n)%network%down_halo(6,down_slot)
+              flddph1_down= &
+                   HYMAP3_routing_struc(n)%network%down_halo(7,down_slot)
+              flddph_pre_down= &
+                   HYMAP3_routing_struc(n)%network%down_halo(8,down_slot)
            else
               ic_down=HYMAP3_routing_struc(n)%network% &
                    gl2local(icg_down)
@@ -404,21 +447,23 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
               ! depth history depending on cell ordering.
               ! Read frozen start-of-substep values, matching the legacy
               ! global gather and the cross-rank halo state exchange.
-              rivdph_pre_down=HYMAP3_routing_struc(n)%network%depth_old_riv(ic_down)
+              rivdph_pre_down= &
+                   HYMAP3_routing_struc(n)%network%depth_old_riv(ic_down)
               fldelv1_down=fldelv1(ic_down)
               fldsto_down=fldsto(ic_down)
               flddph1_down=flddph1(ic_down)
-              flddph_pre_down=HYMAP3_routing_struc(n)%network%depth_old_fld(ic_down)
+              flddph_pre_down= &
+                   HYMAP3_routing_struc(n)%network%depth_old_fld(ic_down)
            endif
         else
-                   rivelv_down=rivelv_glb(icg_down)
-                   rivsto_down=rivsto_glb(icg_down)
-                   rivdph_down=rivdph_glb(icg_down)
-                   rivdph_pre_down=rivdph_pre_glb(icg_down)
-                   fldelv1_down=fldelv1_glb(icg_down)
-                   fldsto_down=fldsto_glb(icg_down)
-                   flddph1_down=flddph1_glb(icg_down)
-                   flddph_pre_down=flddph_pre_glb(icg_down)
+           rivelv_down=rivelv_glb(icg_down)
+           rivsto_down=rivsto_glb(icg_down)
+           rivdph_down=rivdph_glb(icg_down)
+           rivdph_pre_down=rivdph_pre_glb(icg_down)
+           fldelv1_down=fldelv1_glb(icg_down)
+           fldsto_down=fldsto_glb(icg_down)
+           flddph1_down=flddph1_glb(icg_down)
+           flddph_pre_down=flddph_pre_glb(icg_down)
         endif
      elseif(outlet(ic)>0)then
         rivelv_down=min(-1.,rivelv(ic)-slpmin*nxtdst(ic))
@@ -579,20 +624,20 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      call HYMAP3_network_accumulate_inflows(n,rivout,fldout,rivinf,fldinf)
   else
      !ag (21Nov2026) Network MPI: LEGACY GATHER + GLOBAL ACCUMULATION.
-       call HYMAP3_gather_tiles(n,rivout,rivout_glb)
-       call HYMAP3_gather_tiles(n,fldout,fldout_glb)
-       call HYMAP3_gather_tiles(n,rivdph_pre,rivdph_pre_glb)
+     call HYMAP3_gather_tiles(n,rivout,rivout_glb)
+     call HYMAP3_gather_tiles(n,fldout,fldout_glb)
+     call HYMAP3_gather_tiles(n,rivdph_pre,rivdph_pre_glb)
 
-       !get global grid inflow
-       do icg=1,LIS_rc%glbnroutinggrid(n)
-          if(HYMAP3_routing_struc(n)%outlet_glb(icg)==0)then
-             icg_down=HYMAP3_routing_struc(n)%next_glb(icg)
-             rivinf_glb(icg_down)=rivinf_glb(icg_down)+rivout_glb(icg)
-             fldinf_glb(icg_down)=fldinf_glb(icg_down)+fldout_glb(icg)
-          endif
-       enddo
-       call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
-       call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
+     !get global grid inflow
+     do icg=1,LIS_rc%glbnroutinggrid(n)
+        if(HYMAP3_routing_struc(n)%outlet_glb(icg)==0)then
+           icg_down=HYMAP3_routing_struc(n)%next_glb(icg)
+           rivinf_glb(icg_down)=rivinf_glb(icg_down)+rivout_glb(icg)
+           fldinf_glb(icg_down)=fldinf_glb(icg_down)+fldout_glb(icg)
+        endif
+     enddo
+     call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
+     call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
   endif
   !ag (21Nov2026) Network MPI phase 2: Original optional operators need
   ! values only at dam, bifurcation, management and insertion locations.
@@ -644,65 +689,65 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      ! all ranks, with only master changes broadcast to the flow fields.
      ! Under network MPI the master alone performs those SAME equations.
      if(.not.use_network_mpi.or.LIS_masterproc)then
-     do ibif=1,HYMAP3_routing_struc(n)%nbif
-        icg=HYMAP3_routing_struc(n)%bifloc(ibif,1)
-        icg_down=HYMAP3_routing_struc(n)%bifloc(ibif,2)
-        HYMAP3_routing_struc(n)%bifout(ibif)=0.
-        do ielv=1,HYMAP3_routing_struc(n)%nbifelv
-           bifelv1=HYMAP3_routing_struc(n)%bifelv(ibif)+ &
-                HYMAP3_routing_struc(n)%bifdelv(ielv)
-           sfcelv1=rivelv_glb(icg)+rivdph_glb(icg)
-           if(HYMAP3_routing_struc(n)%bifwth(ibif,ielv)>0.and. &
-                sfcelv1>bifelv1)then
-              bifsto1=max(0.,rivsto_glb(icg)+fldsto_glb(icg)- &
-                   HYMAP3_routing_struc(n)%bifsto(ibif,ielv)-&
-                   (rivout_glb(icg)+fldout_glb(icg)+ &
-                   HYMAP3_routing_struc(n)%bifout(ibif))*dt)
-              bifsto1_down=max(0.,rivsto_glb(icg_down)+ &
-                   fldsto_glb(icg_down)-(max(0.,rivout_glb(icg_down))+&
-                   max(0.,fldout_glb(icg_down)))*dt)
-              call HYMAP3_calc_bifout_iner(dt,rivelv_glb(icg),&
-                   rivelv_glb(icg_down),&
-                   bifelv1,HYMAP3_routing_struc(n)%biflen(ibif),&
-                   HYMAP3_routing_struc(n)%bifwth(ibif,ielv),bifsto1,&
-                   bifsto1_down,rivdph_glb(icg),rivdph_glb(icg_down),&
-                   HYMAP3_routing_struc(n)%bifman(ielv),grv,bifout1, &
-                   HYMAP3_routing_struc(n)%bifout_pre(ibif),&
-                   rivdph_pre_glb(icg),rivdph_pre_glb(icg_down))
-              HYMAP3_routing_struc(n)%bifout(ibif)= &
-                   HYMAP3_routing_struc(n)%bifout(ibif)+bifout1
-           endif
+        do ibif=1,HYMAP3_routing_struc(n)%nbif
+           icg=HYMAP3_routing_struc(n)%bifloc(ibif,1)
+           icg_down=HYMAP3_routing_struc(n)%bifloc(ibif,2)
+           HYMAP3_routing_struc(n)%bifout(ibif)=0.
+           do ielv=1,HYMAP3_routing_struc(n)%nbifelv
+              bifelv1=HYMAP3_routing_struc(n)%bifelv(ibif)+ &
+                   HYMAP3_routing_struc(n)%bifdelv(ielv)
+              sfcelv1=rivelv_glb(icg)+rivdph_glb(icg)
+              if(HYMAP3_routing_struc(n)%bifwth(ibif,ielv)>0.and. &
+                   sfcelv1>bifelv1)then
+                 bifsto1=max(0.,rivsto_glb(icg)+fldsto_glb(icg)- &
+                      HYMAP3_routing_struc(n)%bifsto(ibif,ielv)-&
+                      (rivout_glb(icg)+fldout_glb(icg)+ &
+                      HYMAP3_routing_struc(n)%bifout(ibif))*dt)
+                 bifsto1_down=max(0.,rivsto_glb(icg_down)+ &
+                      fldsto_glb(icg_down)-(max(0.,rivout_glb(icg_down))+&
+                      max(0.,fldout_glb(icg_down)))*dt)
+                 call HYMAP3_calc_bifout_iner(dt,rivelv_glb(icg),&
+                      rivelv_glb(icg_down),&
+                      bifelv1,HYMAP3_routing_struc(n)%biflen(ibif),&
+                      HYMAP3_routing_struc(n)%bifwth(ibif,ielv),bifsto1,&
+                      bifsto1_down,rivdph_glb(icg),rivdph_glb(icg_down),&
+                      HYMAP3_routing_struc(n)%bifman(ielv),grv,bifout1, &
+                      HYMAP3_routing_struc(n)%bifout_pre(ibif),&
+                      rivdph_pre_glb(icg),rivdph_pre_glb(icg_down))
+                 HYMAP3_routing_struc(n)%bifout(ibif)= &
+                      HYMAP3_routing_struc(n)%bifout(ibif)+bifout1
+              endif
+           enddo
+           rivout_glb(icg)=rivout_glb(icg)+ &
+                HYMAP3_routing_struc(n)%bifout(ibif)
+           rivinf_glb(icg_down)=rivinf_glb(icg_down)+ &
+                HYMAP3_routing_struc(n)%bifout(ibif)
         enddo
-        rivout_glb(icg)=rivout_glb(icg)+ &
-             HYMAP3_routing_struc(n)%bifout(ibif)
-        rivinf_glb(icg_down)=rivinf_glb(icg_down)+ &
-             HYMAP3_routing_struc(n)%bifout(ibif)
-     enddo
      endif
      !ag (21Nov2026) Network MPI phase 2: Full-domain broadcast remains
      ! unchanged in legacy mode. Network mode defers sparse scatter until
      ! all operators have run, preserving their original sequence.
      if(.not.use_network_mpi)then
 #if (defined SPMD)
-     call MPI_BCAST(rivout_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
+        call MPI_BCAST(rivout_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
 
-     call MPI_BCAST(rivinf_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
+        call MPI_BCAST(rivinf_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
 #endif
-     call HYMAP3_map_g2l(n, rivout_glb,rivout)
-     call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
-     endif !ag (21Nov2026) Network MPI phase 2: legacy bifurcation communication
+        call HYMAP3_map_g2l(n, rivout_glb,rivout)
+        call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
+     endif ! Network MPI phase 2: legacy bifurcation communication
   endif
   ! ================================================
   !ag (27Apr2020)
   !Urban flood modeling
   if(flowtype==4)then
-     !ag (21Nov2026) Urban network MPI: Exchange only cross-processor drainage links.
+     ! Urban network MPI: Exchange only cross-processor drainage links.
      ! Select sparse drainage transfer or the active legacy fallback.
      if(use_network_mpi)then
         ! Only cross-processor drainage links exchange outflow. The
@@ -760,7 +805,8 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
         call HYMAP3_gather_tiles(n,runoff,runoff_glb)
         call HYMAP3_gather_tiles(n,rivsto,rivsto_glb)
         call HYMAP3_gather_tiles(n,fldsto,fldsto_glb)
-        ! MPI collectives must be called by all ranks, outside the reservoir loop.
+        ! MPI collectives must be called by all ranks, outside the reservoir
+        ! loop.
         if(HYMAP3_routing_struc(n)%resopflag==2)then
            allocate(sfcelv_glb(LIS_rc%glbnroutinggrid(n)))
            call HYMAP3_gather_tiles(n,sfcelv,sfcelv_glb)
@@ -770,61 +816,62 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      ! Apply all reservoir operations once on the global master arrays.
      ! Global indices are valid even when the master owns neither local cell.
      if(LIS_masterproc)then
-     do iresop=1,HYMAP3_routing_struc(n)%nresop
-!             HYMAP3_routing_struc(n)%imis)cycle
-        icg=HYMAP3_routing_struc(n)%resoploc_glb(iresop)
-        icg_down=HYMAP3_routing_struc(n)%resoploc_dwn_glb(iresop)
-        inflow=rivinf_glb(icg)+fldinf_glb(icg)
-        rivout_glb(icg)=rivout_glb(icg)+fldout_glb(icg)
-        rivinf_glb(icg_down)=rivinf_glb(icg_down)+fldinf_glb(icg_down)
-        fldout_glb(icg)=0.
-        fldinf_glb(icg_down)=0.
-        if(HYMAP3_routing_struc(n)%resopflag==1)then
-           call HYMAP3_resop_main_glb(mis,nz,time,dt,inflow,&
-                rivsto_glb(icg),&
-                fldsto_glb(icg),&
-                runoff_glb(icg),&
-                rivelv_glb(icg_down),&
-                rivdph_glb(icg_down),&
-                HYMAP3_routing_struc(n)%elevtn_resop(iresop),&
-                HYMAP3_routing_struc(n)%fldhgt_resop(iresop,:),&
-                HYMAP3_routing_struc(n)%fldstomax_resop(iresop,:),&
-                HYMAP3_routing_struc(n)%grarea_resop(iresop),&
-                HYMAP3_routing_struc(n)%rivstomax_resop(iresop),&
-                HYMAP3_routing_struc(n)%rivelv_resop(iresop),&
-                HYMAP3_routing_struc(n)%rivlen_resop(iresop),&
-                HYMAP3_routing_struc(n)%rivwth_resop(iresop),&
-                HYMAP3_routing_struc(n)%resoptype(iresop),&
-                HYMAP3_routing_struc(n)%ntresop,&
-                HYMAP3_routing_struc(n)%tresopalt(iresop,:),&
-                HYMAP3_routing_struc(n)%resopalt(iresop,:),&
-                HYMAP3_routing_struc(n)%resopoutmin(iresop),&
-                rivout_glb(icg),&
-                rivinf_glb(icg_down))
-        elseif(HYMAP3_routing_struc(n)%resopflag==2)then
-           call HYMAP3_resop_main_glb_Yassin(mis,nz,time,dt,inflow,&
-                rivsto_glb(icg),&
-                fldsto_glb(icg),&
-                runoff_glb(icg),&
-                sfcelv_glb(icg),&
-                HYMAP3_routing_struc(n)%maxsto_resop(iresop),&
-                HYMAP3_routing_struc(n)%inidis_resop(iresop),&
-                HYMAP3_routing_struc(n)%inisto_resop(iresop),&
-                HYMAP3_routing_struc(n)%dwndis_resop(iresop),&
-                HYMAP3_routing_struc(n)%deadis_resop(iresop),&
-                HYMAP3_routing_struc(n)%minsto_mo_resop(iresop,:),&
-                HYMAP3_routing_struc(n)%nupsto_mo_resop(iresop,:),&
-                HYMAP3_routing_struc(n)%uppsto_mo_resop(iresop,:),&
-                HYMAP3_routing_struc(n)%mindis_mo_resop(iresop,:),&
-                HYMAP3_routing_struc(n)%nupdis_mo_resop(iresop,:),&
-                HYMAP3_routing_struc(n)%uppdis_mo_resop(iresop,:),&
-                HYMAP3_routing_struc(n)%ncurve_resop(iresop),&
-                HYMAP3_routing_struc(n)%elev_curve_resop(iresop,1:HYMAP3_routing_struc(n)%ncurve_resop(iresop)),&
-                HYMAP3_routing_struc(n)%vol_curve_resop(iresop,1:HYMAP3_routing_struc(n)%ncurve_resop(iresop)),&
-                rivout_glb(icg),&
-                rivinf_glb(icg_down))
-        endif
-     enddo
+        do iresop=1,HYMAP3_routing_struc(n)%nresop
+           icg=HYMAP3_routing_struc(n)%resoploc_glb(iresop)
+           icg_down=HYMAP3_routing_struc(n)%resoploc_dwn_glb(iresop)
+           inflow=rivinf_glb(icg)+fldinf_glb(icg)
+           rivout_glb(icg)=rivout_glb(icg)+fldout_glb(icg)
+           rivinf_glb(icg_down)=rivinf_glb(icg_down)+fldinf_glb(icg_down)
+           fldout_glb(icg)=0.
+           fldinf_glb(icg_down)=0.
+           if(HYMAP3_routing_struc(n)%resopflag==1)then
+              call HYMAP3_resop_main_glb(mis,nz,time,dt,inflow,&
+                   rivsto_glb(icg),&
+                   fldsto_glb(icg),&
+                   runoff_glb(icg),&
+                   rivelv_glb(icg_down),&
+                   rivdph_glb(icg_down),&
+                   HYMAP3_routing_struc(n)%elevtn_resop(iresop),&
+                   HYMAP3_routing_struc(n)%fldhgt_resop(iresop,:),&
+                   HYMAP3_routing_struc(n)%fldstomax_resop(iresop,:),&
+                   HYMAP3_routing_struc(n)%grarea_resop(iresop),&
+                   HYMAP3_routing_struc(n)%rivstomax_resop(iresop),&
+                   HYMAP3_routing_struc(n)%rivelv_resop(iresop),&
+                   HYMAP3_routing_struc(n)%rivlen_resop(iresop),&
+                   HYMAP3_routing_struc(n)%rivwth_resop(iresop),&
+                   HYMAP3_routing_struc(n)%resoptype(iresop),&
+                   HYMAP3_routing_struc(n)%ntresop,&
+                   HYMAP3_routing_struc(n)%tresopalt(iresop,:),&
+                   HYMAP3_routing_struc(n)%resopalt(iresop,:),&
+                   HYMAP3_routing_struc(n)%resopoutmin(iresop),&
+                   rivout_glb(icg),&
+                   rivinf_glb(icg_down))
+           elseif(HYMAP3_routing_struc(n)%resopflag==2)then
+              call HYMAP3_resop_main_glb_Yassin(mis,nz,time,dt,inflow,&
+                   rivsto_glb(icg),&
+                   fldsto_glb(icg),&
+                   runoff_glb(icg),&
+                   sfcelv_glb(icg),&
+                   HYMAP3_routing_struc(n)%maxsto_resop(iresop),&
+                   HYMAP3_routing_struc(n)%inidis_resop(iresop),&
+                   HYMAP3_routing_struc(n)%inisto_resop(iresop),&
+                   HYMAP3_routing_struc(n)%dwndis_resop(iresop),&
+                   HYMAP3_routing_struc(n)%deadis_resop(iresop),&
+                   HYMAP3_routing_struc(n)%minsto_mo_resop(iresop,:),&
+                   HYMAP3_routing_struc(n)%nupsto_mo_resop(iresop,:),&
+                   HYMAP3_routing_struc(n)%uppsto_mo_resop(iresop,:),&
+                   HYMAP3_routing_struc(n)%mindis_mo_resop(iresop,:),&
+                   HYMAP3_routing_struc(n)%nupdis_mo_resop(iresop,:),&
+                   HYMAP3_routing_struc(n)%uppdis_mo_resop(iresop,:),&
+                   HYMAP3_routing_struc(n)%ncurve_resop(iresop),&
+                   HYMAP3_routing_struc(n)%elev_curve_resop( &
+                   iresop,1:HYMAP3_routing_struc(n)%ncurve_resop(iresop)),&
+                   HYMAP3_routing_struc(n)%vol_curve_resop( &
+                   iresop,1:HYMAP3_routing_struc(n)%ncurve_resop(iresop)),&
+                   rivout_glb(icg),&
+                   rivinf_glb(icg_down))
+           endif
+        enddo
      endif
 
      !ag (21Nov2026) Network MPI phase 2: Original global broadcasts
@@ -834,27 +881,27 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      ! Distribute master-updated river/floodplain flows to every rank,
      ! including processors that own the reservoir or downstream cell.
 #if (defined SPMD)
-     call MPI_BCAST(rivout_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(fldout_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(rivinf_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(fldinf_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
+        call MPI_BCAST(rivout_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(fldout_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(rivinf_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(fldinf_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
 #endif
-     call HYMAP3_map_g2l(n, rivout_glb,rivout)
-     call HYMAP3_map_g2l(n, fldout_glb,fldout)
-     call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
-     call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
+        call HYMAP3_map_g2l(n, rivout_glb,rivout)
+        call HYMAP3_map_g2l(n, fldout_glb,fldout)
+        call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
+        call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
      endif !ag (21Nov2026) Network MPI phase 2: legacy reservoir communication
   endif
 
@@ -886,27 +933,27 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      !ag (21Nov2026) Network MPI phase 2: Defer updates to sparse scatter.
      if(.not.use_network_mpi)then
 #if (defined SPMD)
-     call MPI_BCAST(rivout_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(fldout_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(rivinf_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(fldinf_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
+        call MPI_BCAST(rivout_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(fldout_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(rivinf_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(fldinf_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
 #endif
-     call HYMAP3_map_g2l(n, rivout_glb,rivout)
-     call HYMAP3_map_g2l(n, fldout_glb,fldout)
-     call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
-     call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
+        call HYMAP3_map_g2l(n, rivout_glb,rivout)
+        call HYMAP3_map_g2l(n, fldout_glb,fldout)
+        call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
+        call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
      endif !ag (21Nov2026) Network MPI phase 2: legacy management communication
   endif
   ! ================================================
@@ -936,31 +983,31 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
            endif
         enddo
      endif
-     !ag (21Nov2026) Network MPI phase 2: Defer gauge changes to sparse scatter.
+     ! Network MPI phase 2: Defer gauge changes to sparse scatter.
      if(.not.use_network_mpi)then
 #if (defined SPMD)
-     call MPI_BCAST(rivout_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(fldout_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(rivinf_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
-     call MPI_BCAST(fldinf_glb, &
-          LIS_rc%glbnroutinggrid(n), &
-          MPI_REAL,0, &
-          LIS_mpi_comm, status)
+        call MPI_BCAST(rivout_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(fldout_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(rivinf_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
+        call MPI_BCAST(fldinf_glb, &
+             LIS_rc%glbnroutinggrid(n), &
+             MPI_REAL,0, &
+             LIS_mpi_comm, status)
 #endif
-     call HYMAP3_map_g2l(n, rivout_glb,rivout)
-     call HYMAP3_map_g2l(n, fldout_glb,fldout)
-     call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
-     call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
-     endif !ag (21Nov2026) Network MPI phase 2: legacy streamflow insertion communication
+        call HYMAP3_map_g2l(n, rivout_glb,rivout)
+        call HYMAP3_map_g2l(n, fldout_glb,fldout)
+        call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
+        call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
+     endif !Network MPI phase 2: legacy streamflow insertion communication
   endif
 
   !ag (21Nov2026) Network MPI phase 2: All optional operators have now
@@ -1017,16 +1064,16 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      ! buffers only after all hydraulic cells have completed this substep.
      ! Keep preallocated scratch arrays for next routing substep.
   else
-       deallocate(rivelv_glb)
-       deallocate(rivdph_glb)
-       deallocate(rivdph_pre_glb)
-       deallocate(fldelv1_glb)
-       deallocate(flddph1_glb)
-       deallocate(flddph_pre_glb)
-       deallocate(rivout_glb)
-       deallocate(rivsto_glb)
-       deallocate(fldsto_glb)
-       deallocate(fldout_glb)
+     deallocate(rivelv_glb)
+     deallocate(rivdph_glb)
+     deallocate(rivdph_pre_glb)
+     deallocate(fldelv1_glb)
+     deallocate(flddph1_glb)
+     deallocate(flddph_pre_glb)
+     deallocate(rivout_glb)
+     deallocate(rivsto_glb)
+     deallocate(fldsto_glb)
+     deallocate(fldout_glb)
   endif
   !ag(27Apr2020)
   if(allocated(drinf_glb))deallocate(drinf_glb)
