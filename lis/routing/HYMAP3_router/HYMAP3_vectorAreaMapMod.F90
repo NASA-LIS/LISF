@@ -517,13 +517,18 @@ contains
   end subroutine HYMAP3_vector_model_runoff_rate
 
   subroutine grow_links(lis_id,vec_id,area)
+    use LIS_logMod, only: LIS_logunit, LIS_endrun
     integer, allocatable, intent(inout) :: lis_id(:),vec_id(:)
     real(kind=8), allocatable, intent(inout) :: area(:)
     integer, allocatable :: new_lis(:),new_vec(:)
     real(kind=8), allocatable :: new_area(:)
     integer :: n,nn
     n=size(lis_id)
-    if(n>huge(n)/2)error stop 'Area map link storage exceeds integer limit'
+    if(n>huge(n)/2) then
+       write(LIS_logunit, *) &
+            '[ERR] Area map link storage exceeds integer limit'
+       call LIS_endrun()
+    end if
     nn=max(2,n*2)
     allocate(new_lis(nn),new_vec(nn),new_area(nn))
     new_lis(1:n)=lis_id

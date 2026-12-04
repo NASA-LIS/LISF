@@ -4138,6 +4138,7 @@ contains
   !ag(22Nov2026) Same ownership permutation for integer river IDs.
   subroutine HYMAP3_catchment_reorder_int1(n,var)
     use LIS_coreMod
+    use LIS_logMod, only: LIS_logunit, LIS_endrun
     use LIS_mpiMod
     use LIS_routingMod
     implicit none
@@ -4146,9 +4147,10 @@ contains
     integer, allocatable :: all_rect(:),new(:)
     integer :: i,gid,iloc,status
 
-    !FIXME Use LIS_endrun
-    if(size(var)/=LIS_rc%nroutinggrid(n)) &
-         error stop 'catchment integer field shape'
+    if(size(var)/=LIS_rc%nroutinggrid(n)) then
+       write(LIS_logunit,*) '[ERR] bad catchment integer field shape'
+       call LIS_endrun()
+    end if
     allocate(all_rect(LIS_rc%glbnroutinggrid(n)))
 #if (defined SPMD)
     call MPI_ALLGATHERV(var,LIS_rc%nroutinggrid(n),MPI_INTEGER,all_rect, &
@@ -4168,6 +4170,7 @@ contains
 
   subroutine HYMAP3_catchment_reorder1(n,var)
     use LIS_coreMod
+    use LIS_logMod, only: LIS_logunit, LIS_endrun
     use LIS_mpiMod
     use LIS_routingMod
     implicit none
@@ -4176,10 +4179,9 @@ contains
     real, allocatable :: all_rect(:),new(:)
     integer :: i,gid,iloc,status
     if(size(var)/=LIS_rc%nroutinggrid(n))then
-       write(*,*) '[ERR] Catchment parameter/state size mismatch', &
+       write(LIS_logunit,*) '[ERR] Catchment parameter/state size mismatch', &
             size(var),LIS_rc%nroutinggrid(n)
-       ! FIXME Use LIS_endrun
-       error stop 1
+       call LIS_endrun()
     endif
     allocate(all_rect(LIS_rc%glbnroutinggrid(n)))
 #if (defined SPMD)
