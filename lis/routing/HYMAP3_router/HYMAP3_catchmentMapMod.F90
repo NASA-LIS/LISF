@@ -15,7 +15,6 @@ module HYMAP3_catchmentMapMod
   public :: HYMAP3_catchment_pack_grid, HYMAP3_catchment_unpack_vector
   public :: HYMAP3_catchment_pack_vector, HYMAP3_catchment_unpack_grid
 
-  !ag(22Nov2026)
   ! A deterministic LIS-rectangle <-> catchment transfer plan.
   ! Peer lists share increasing global-ID order. The communication
   ! buffers are allocated once by HYMAP3_catchmentMPIMod and reused.
@@ -147,7 +146,7 @@ contains
     enddo
   end subroutine HYMAP3_catchment_build_transfer
 
-  !ag(22Nov2026) Packing the LIS->HyMAP exchange in stable global-ID order.
+  ! Packing the LIS->HyMAP exchange in stable global-ID order.
   ! Actual MPI communication is in HYMAP3_catchmentMPIMod.
   subroutine HYMAP3_catchment_pack_grid(plan,gx,gy,west,south,grid,buffer,ierr)
     type(HYMAP3_catchment_transfer_dec), intent(in) :: plan

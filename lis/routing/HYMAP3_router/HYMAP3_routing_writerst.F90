@@ -87,7 +87,7 @@ subroutine HYMAP3_routing_writerst(n)
      call HYMAP3_dump_restart(n, ftn)
 
      if (LIS_masterproc) then
-        !ag(23Nov2026) Add permanent vector IDs/geometry to native restarts.
+        ! Add permanent vector IDs/geometry to native restarts.
         call HYMAP3_vector_annotate_restart(n,ftn)
 #if (defined USE_NETCDF3 || defined USE_NETCDF4)
         status = nf90_close(ftn)
@@ -145,10 +145,8 @@ subroutine HYMAP3_dump_restart(n, ftn)
   integer :: rivdph_pre_ID
   integer :: fldout_pre_ID
   integer :: flddph_pre_ID
-  !ag (27Apr2020)
   integer :: drsto_ID
   integer :: drout_ID
-  !ag(8Sep2022)
   integer :: bifout_pre_ID
   integer :: dimID_bif(1)
 
@@ -192,7 +190,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
        "FLDDPH_PRE", &
        "flood depth pre", &
        "-", 1, -99999.0, 99999.0)
-!ag (27Apr2020)
+
   if(HYMAP3_routing_struc(n)%flowtype==4)then
      call HYMAP3_writeHeader_restart(ftn, n, dimID, drsto_ID, "DRSTO", &
           "urban drainage storage", &
@@ -201,7 +199,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
           "urban drainage discharge", &
           "-", 1, -99999.0, 99999.0)
   endif
-  !ag(8Sep2022)
+
   !bifurcation outflow previous time step
   if(HYMAP3_routing_struc(n)%bifflag==1)then
      call HYMAP3_writeHeader_restart(ftn, n, dimID_bif, bifout_pre_ID, &
@@ -238,7 +236,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
      call HYMAP3_writevar_restart(ftn,n, &
           HYMAP3_routing_struc(n)%flddph_pre, &
           flddph_pre_ID)
-     !ag (27Apr2020)
+
      !urban drainage storage
      if(HYMAP3_routing_struc(n)%flowtype==4)then
         call HYMAP3_writevar_restart(ftn,n, &
@@ -248,7 +246,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
              HYMAP3_routing_struc(n)%drout, &
              drout_ID)
      endif
-     !ag(8Sep2022)
+
      !bifurcation outflow previous time step
      if(HYMAP3_routing_struc(n)%bifflag==1)then
         call HYMAP3_writebif_restart(ftn,n, &
@@ -281,7 +279,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
      call HYMAP3_writevar_restart_ens(ftn,n, &
           HYMAP3_routing_struc(n)%flddph_pre, &
           flddph_pre_ID)
-     !ag (27Apr2020)
+
      !urban drainage storage
      if(HYMAP3_routing_struc(n)%flowtype==4)then
         call HYMAP3_writevar_restart_ens(ftn,n, &
@@ -292,7 +290,6 @@ subroutine HYMAP3_dump_restart(n, ftn)
              drout_ID)
      endif
 
-     !ag(8Sep2022)
      !bifurcation outflow previous time step
      if(HYMAP3_routing_struc(n)%bifflag==1)then
         call HYMAP3_writebif_restart_ens(ftn,n, &
@@ -708,7 +705,7 @@ subroutine HYMAP3_writevar_restart(ftn, n, var, varid)
   integer           :: l,i,ix,iy,ix1,iy1
   integer :: ierr
 
-  !ag(22Nov2026) Catchment vectors gather by global river ID;
+  ! Catchment vectors gather by global river ID;
   ! the NetCDF restart layout remains identical to rectangular routing.
   if(HYMAP3_routing_struc(n)%catchment_active)then
      allocate(gtmp(LIS_rc%glbnroutinggrid(n)))
@@ -807,7 +804,7 @@ subroutine HYMAP3_writevar_restart_ens(ftn, n, var, varid)
   integer           :: l,i,ix,iy,ix1,iy1
   integer :: ierr
 
-  !ag(22Nov2026) Catchment restart preserves original global IDs and
+  ! Catchment restart preserves original global IDs and
   ! member-interleaved NetCDF layout; no processor-order dependence.
   if(HYMAP3_routing_struc(n)%catchment_active)then
      allocate(global_member(LIS_rc%glbnroutinggrid(n)))

@@ -8,13 +8,13 @@
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 module HYMAP3_vectorNativeMod
-  !ag(23Nov2026) Read a GLOBAL river graph from native vector NetCDF.
+  ! Read a GLOBAL river graph from native vector NetCDF.
   ! Global IDs are compact, 1-based indices. SWORD reach IDs may be 64-bit
   ! external identifiers and must not be mistaken for these array indices.
   ! Legacy per-processor indices are normalized with the original converter.
   use HYMAP3_vectorConnMod, only: HYMAP3_vector_check_global, &
        HYMAP3_vector_legacy_to_global
-  !ag(23Nov2026) Native vector I/O uses LIS NetCDF-Fortran directly.
+  ! Native vector I/O uses LIS NetCDF-Fortran directly.
   ! Do not gate this module on USE_NETCDF3/4: Discover may not
   ! define those macros when compiling newly added source files.
   use netcdf
@@ -154,7 +154,7 @@ contains
 
   subroutine HYMAP3_vector_read_owned_real(filename,name,global_count,gid, &
        values,ierr,message)
-    !ag(23Nov2026) Preserve existing vector parameter names; select the
+    ! Preserve existing vector parameter names; select the
     ! locally owned elements in global-ID order, not in legacy proc order.
     character(*), intent(in) :: filename,name
     integer, intent(in) :: global_count,gid(:)
@@ -174,7 +174,7 @@ contains
     endif
     is=nf90_inq_varid(nc,trim(name),v)
     if(is==nf90_noerr)then
-       !ag(23Nov2026) The source file stores ordinary parameters as 1D
+       ! The source file stores ordinary parameters as 1D
        ! variables. Use a rank-1 NetCDF buffer for those variables; the
        ! native NetCDF-Fortran generic differentiates rank-1 and rank-2.
        if(nz==1)then

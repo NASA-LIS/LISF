@@ -8,7 +8,7 @@
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 module HYMAP3_vectorConnMod
-  !ag(23Nov2026) Read legacy processor-local connectivity into permanent
+  ! Read legacy processor-local connectivity into permanent
   ! global element IDs. Processor assignments in the INPUT file are used
   ! only to decode the old connectivity; the current catchment partitioner
   ! remains responsible for assigning new MPI ranks.

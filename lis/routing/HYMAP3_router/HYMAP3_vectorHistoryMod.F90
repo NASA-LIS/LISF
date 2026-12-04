@@ -8,7 +8,7 @@
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 module HYMAP3_vectorHistoryMod
-  !ag(23Nov2026) Preserve LIS routing HISTORY metadata and the same
+  ! Preserve LIS routing HISTORY metadata and the same
   ! per-timestep statistics, but write river variables directly in vector
   ! global-ID order. No intermediate rectangular tile/grid reconstruction.
   use LIS_coreMod
@@ -16,14 +16,14 @@ module HYMAP3_vectorHistoryMod
   use LIS_histDataMod
   use LIS_mpiMod
   use HYMAP3_routingMod, only: HYMAP3_routing_struc,HYMAP3_gather_tiles
-  !ag(23Nov2026) Native vector I/O uses LIS NetCDF-Fortran directly.
+  ! Native vector I/O uses LIS NetCDF-Fortran directly.
   ! Do not gate this module on USE_NETCDF3/4: Discover may not
   ! define those macros when compiling newly added source files.
   use netcdf
   implicit none
   private
   public :: HYMAP3_vector_diagnose,HYMAP3_vector_write_history
-  !ag(23Nov2026) LIS history's arrays are sized by rectangular land tiles.
+  ! LIS history's arrays are sized by rectangular land tiles.
   ! Store native river history in separate arrays sized by local 1D
   ! elements. Metadata, selected names and output timing remain LIS-owned.
   type HYMAP3_vector_history_field
@@ -176,7 +176,7 @@ contains
             '[ERR] Native vector history requires LIS output format netcdf'
        call LIS_endrun()
     endif
-    !ag(23Nov2026) Diagnostics are independent of LIS rectangular tile
+    ! Diagnostics are independent of LIS rectangular tile
     ! arrays. Verify selected fields exist collectively across MPI ranks.
     e=>LIS_histData(n)%head_routing_list
     do while(associated(e))
@@ -318,7 +318,7 @@ contains
             trim(filename)
     endif
     deallocate(local,global)
-    !ag(23Nov2026) Reset independent native river accumulators only.
+    ! Reset independent native river accumulators only.
     ! LIS's land-tile history arrays remain untouched.
     e=>LIS_histData(n)%head_routing_list
     do while(associated(e))

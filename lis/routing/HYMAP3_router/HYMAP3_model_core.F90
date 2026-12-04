@@ -37,11 +37,9 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      rivsto, rivdph, rivvel, rivout,evpout,                      &
      fldout, fldsto, flddph, fldvel, fldfrc,                     &
      fldare, sfcelv, roffsto, basfsto, rnfdwi, bsfdwi, surfws,   &
-     !ag (27Apr2020)
      !urban drainage variables/parameters
      flowtype, drvel, drtotwth, drrad, drman, drslp, drtotlgh,   &
      drnoutlet, drstomax, drout, drsto,                          &
-     !ag(25feb2023)
      levhgt, levstomax, fldonlystomax, fldstoatlev)
   ! ================================================
   !HYMAP3 core
@@ -50,16 +48,12 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   !LEGOS/CNES, Toulouse, France
   !Adapted for flow routing implementation in LIS 09 Nov 2011
   ! ================================================
-  !ag(1May2021)
-  !ag(8Apr2022)
   use HYMAP3_bifMod
   use HYMAP3_managMod
   use HYMAP3_modelMod
   use HYMAP3_resopMod
-  !ag(4Apr2025)
   use HYMAP3_resopMod_Yassin
   use HYMAP3_routingMod
-  !ag(27Apr2020)
   use HYMAP3_urbanMod
   use LIS_coreMod
   use LIS_logMod
@@ -131,7 +125,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
                                                 ! storage [m3]
   real,    intent(out) :: basfsto(nseqall)      !baseflow reservoir
                                                 ! storage [m3]
-  !ag (21Nov2026) Urban network MPI: Storage enters the substep from
+  ! Urban network MPI: Storage enters the substep from
   ! the previous state and is read/updated by urban drainage. The original
   ! INTENT(OUT) incorrectly declares it undefined on entry.
   real,    intent(inout) :: rivsto(nseqall)      !river storage [m3]
@@ -157,7 +151,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
                                                ! baseflow [mm.idt-1]
   real,    intent(out) :: rnfdwi(nseqall)      !deep water infiltration from
                                                ! surface runoff [mm.idt-1]
-  !ag (27Apr2020)
+  
   !urban drainage variables/parameters
   integer, intent(in)  :: flowtype     !urban drainage flag:
                                        ! 4 - compute urban drainage
@@ -173,7 +167,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   real,    intent(inout)    :: drsto(nseqall)  !urban drainage water
                                                ! storage [m3]
   real,    intent(inout)    :: drout(nseqall)   !urban drainage outflow [m3/s]
-  !ag(25feb2023)
+
   !levee parameters
   real,    intent(in)  :: levhgt(nseqall)
   real,    intent(in)  :: levstomax(nseqall)
@@ -208,10 +202,8 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   real, allocatable    :: rivout_glb(:)
   real, allocatable    :: fldout_glb(:)
 
-  !ag (14Jun2024)
   real, allocatable    :: runoff_glb(:)
 
-  !ag (2Mar2020)
   real                             :: rivinf(nseqall)   !local river
                                                         ! inflow [m3/s]
   real                             :: fldinf(nseqall)   !local floodplain
@@ -227,38 +219,31 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   real, allocatable    :: drout_glb(:)  !global urban drainage outflow  [m3/s]
   real, allocatable    :: drinf_glb(:)  !global urban drainage inflow  [m3/s]
 
-  !ag (1sep2020)
   !direct insertion
   real                 :: disdif
   real*8               :: disobs
 
-  !ag(1apr2021)
   real*8, allocatable  :: sealevelobs(:)
   integer              :: isea
 
-  !ag(03Aug2022)
   real                 :: tmpsto,tmpman,tmpdph,tmpwth,tmpsto_down,tmpdph_down
 
-  !ag(8Apr2022)
   integer              :: ibif,ielv
   real                 :: bifsto1,bifsto1_down
   real                 :: bifelv1,sfcelv1,bifout1
 
-  !ag(10Oct2024)
   !resop parallel
   integer              :: iresop
 
-  !ag(8Nov2024)
-  !ag(01Dec2026) Local-inertia slope constraints read from lis.config.
+  ! Local-inertia slope constraints read from lis.config.
   real :: rslpmax, bckslpmax, fslpmax
 
-  !ag (5Apr2025)
   real, allocatable    :: sfcelv_glb(:)
 
-  !ag (21Nov2026) Network MPI: Direct river-link exchanges, one remote
+  ! Network MPI: Direct river-link exchanges, one remote
   ! downstream-state slot per cross-processor upstream cell.
   logical              :: use_network_mpi
-  !ag (21Nov2026) Network MPI phase 2: Optional operators retain their
+  ! Network MPI phase 2: Optional operators retain their
   ! established master-side equations, but only touched cells are sent
   ! to/from owners. Historical full-array MPI path remains selectable.
   logical              :: sparse_operator_mpi
@@ -266,7 +251,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   integer              :: iop, op_gid, ng_operator
   ! Persistent halo resides in HYMAP3_routing_struc(n)%network.
   integer              :: down_slot
-  !ag (21Nov2026) MPI numerical parity: Freeze prior-step depths.
+  ! MPI numerical parity: Freeze prior-step depths.
   ! Previously, local depths were read directly during the cell loop.
   ! HYMAP3_calc_rivout_iner updates these arrays in place; if a downstream
   ! cell was visited earlier, those reads used time t instead of t-1.
@@ -274,7 +259,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   ! the loop. Preserve identical old-step values for SAME-RANK links.
   ! Frozen history now uses persistent, per-nest network work arrays.
 
-  !ag(01Dec2026) Obtain each nest's limits once per routing substep.
+  ! Obtain each nest's limits once per routing substep.
   rslpmax = HYMAP3_routing_struc(n)%rslpmax
   bckslpmax = HYMAP3_routing_struc(n)%bckslpmax
   fslpmax = HYMAP3_routing_struc(n)%fslpmax
@@ -290,7 +275,6 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      endif
   enddo
 
-  !23 Nov 2016
   !Deep water infiltration
   if(dwiflag==1)then
      do ic=1,nseqall
@@ -331,7 +315,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   enddo
 
 
-  !ag (21Nov2026) Network MPI: Unlike the original version, this path
+  ! Network MPI: Unlike the original version, this path
   ! does not allocate or all-gather global state arrays each substep.
   ! The original implementation below is retained *unchanged* as the
   ! selected fallback for reservoir/bifurcation/management operators.
@@ -339,7 +323,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   sparse_operator_mpi=use_network_mpi.and. &
        HYMAP3_routing_struc(n)%network%noperator>0
   if(use_network_mpi)then
-     !ag (21Nov2026) MPI numerical parity: Freeze prior-step depths.
+     ! MPI numerical parity: Freeze prior-step depths.
      ! Freeze local previous-step depth values BEFORE any cell is advanced.
      ! Cross-rank links already get the correct frozen values in down_halo;
      ! only same-rank links need these two extra snapshots.
@@ -349,7 +333,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
           rivdph_pre,fldelv1,fldsto,flddph1,flddph_pre, &
           HYMAP3_routing_struc(n)%network%down_halo)
   else
-     !ag (21Nov2026) Network MPI: LEGACY GLOBAL MPI PATH (unchanged).
+     ! Network MPI: LEGACY GLOBAL MPI PATH (unchanged).
      allocate(rivelv_glb(LIS_rc%glbnroutinggrid(n)))
      allocate(rivsto_glb(LIS_rc%glbnroutinggrid(n)))
      allocate(rivdph_glb(LIS_rc%glbnroutinggrid(n)))
@@ -376,10 +360,9 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      fldinf_glb=0.
   endif
 
-  !ag (27Apr2020)
   !urban drainage global variables
   if(flowtype==4)then
-     !ag (21Nov2026) Urban network MPI: The original full-domain urban
+     ! Urban network MPI: The original full-domain urban
      ! allocations/gather remain active for network MPI option 0.
      if(.not.use_network_mpi)then
         allocate(drsto_glb(LIS_rc%glbnroutinggrid(n)))
@@ -391,7 +374,6 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      endif
   endif
   !================================================
-  !ag(13May2021)
   !get sealevel at outlets
   if(HYMAP3_routing_struc(n)%sealevelflag==1)then
      if(allocated(sealevelobs))deallocate(sealevelobs)
@@ -405,7 +387,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   endif
   !================================================
   do ic=1,nseqall
-     !ag (21Nov2026) Network MPI: Avoid repeating global x/y lookup
+     ! Network MPI: Avoid repeating global x/y lookup
      ! for active network MPI; the legacy lookup stays in fallback.
      if(use_network_mpi)then
         icg=HYMAP3_routing_struc(n)%network%local2gl(ic)
@@ -414,7 +396,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      endif
      icg_down=HYMAP3_routing_struc(n)%next_glb(icg)
      if(outlet(ic)==0)then
-        !ag (21Nov2026) Network MPI: Obtain downstream stage/storage
+        ! Network MPI: Obtain downstream stage/storage
         ! from the owning rank. Cross-rank edges use the reverse halo;
         ! local edges directly access local arrays. LEGACY below retained.
         if(use_network_mpi)then
@@ -442,7 +424,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
               rivelv_down=rivelv(ic_down)
               rivsto_down=rivsto(ic_down)
               rivdph_down=rivdph(ic_down)
-              !ag (21Nov2026) MPI numerical parity: Freeze prior-step depths.
+              ! MPI numerical parity: Freeze prior-step depths.
               ! Live-array reads can use already-updated
               ! depth history depending on cell ordering.
               ! Read frozen start-of-substep values, matching the legacy
@@ -476,7 +458,6 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
         fldsto_down=1e20
         ! ================================================
         !temporary solution to speed up the run
-        !ag(30Mar2021)
         !get sealevel at outlets
         if(HYMAP3_routing_struc(n)%sealevelflag==1.and. &
              HYMAP3_routing_struc(n)%outletid(ic)/= &
@@ -517,9 +498,8 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
                 "[ERR] HYMAP3 floodplain dynamics: unknown value"
            call LIS_endrun()
         endif
-        !ag (27Apr2020)
      elseif(flowmap(ic)==2.or.flowmap(ic)==3)then
-        !ag(03Aug2022) Add option to merge the computation of river and
+        !Add option to merge the computation of river and
         !floodplain dynamics
         if(floodflag==2)then
            call HYMAP3_merge_river_floodplain(rivsto(ic),rivman(ic), &
@@ -568,7 +548,6 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
               call LIS_endrun()
            endif
         endif
-     !ag (27Apr2020)
      !Urban flood modeling
      elseif(flowmap(ic)==4)then
         !compute urban drainage outflow
@@ -590,7 +569,6 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
              flddph1(ic),flddph1_down,rivlen(ic),fldman(ic),&
              grv,fldout(ic),fldvel(ic),sfcelv0(ic),  &
              fldout_pre(ic),flddph_pre(ic),flddph_pre_down)!,&
-        !ag(07Jan2021)
         !Urban flood modeling over kinematic-dominated flow (use
         !kinematic wave)
      elseif(flowmap(ic)==5)then
@@ -618,12 +596,12 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   enddo
   ! ================================================
 
-  !ag (21Nov2026) Network MPI: Exchange only the cross-rank outflows;
+  ! Network MPI: Exchange only the cross-rank outflows;
   ! tributary sums retain the global source-cell addition order.
   if(use_network_mpi)then
      call HYMAP3_network_accumulate_inflows(n,rivout,fldout,rivinf,fldinf)
   else
-     !ag (21Nov2026) Network MPI: LEGACY GATHER + GLOBAL ACCUMULATION.
+     ! Network MPI: LEGACY GATHER + GLOBAL ACCUMULATION.
      call HYMAP3_gather_tiles(n,rivout,rivout_glb)
      call HYMAP3_gather_tiles(n,fldout,fldout_glb)
      call HYMAP3_gather_tiles(n,rivdph_pre,rivdph_pre_glb)
@@ -639,7 +617,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
      call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
   endif
-  !ag (21Nov2026) Network MPI phase 2: Original optional operators need
+  ! Network MPI phase 2: Original optional operators need
   ! values only at dam, bifurcation, management and insertion locations.
   ! Gather those cells to rank 0 with point-to-point MPI, not full arrays.
   ! Root-only arrays keep the original global indexing/physics unchanged.
@@ -654,7 +632,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
         allocate(rivsto_glb(ng_operator),fldsto_glb(ng_operator))
         allocate(rivout_glb(ng_operator),fldout_glb(ng_operator))
         allocate(rivinf_glb(ng_operator),fldinf_glb(ng_operator))
-        !ag (21Nov2026) Network MPI phase 2: Do not zero entire global
+        ! Network MPI phase 2: Do not zero entire global
         ! arrays: only mapped operator cells are ever read or modified.
         ! Each required value is populated below, reducing memory traffic
         ! from O(global cells) to O(operator cells) per routing substep.
@@ -683,9 +661,9 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
   endif
 
   ! ================================================
-  !ag (8Apr2022): river bifurcation
+  ! river bifurcation
   if(HYMAP3_routing_struc(n)%bifflag==1)then
-     !ag (21Nov2026) Network MPI phase 2: The original loop executed on
+     ! Network MPI phase 2: The original loop executed on
      ! all ranks, with only master changes broadcast to the flow fields.
      ! Under network MPI the master alone performs those SAME equations.
      if(.not.use_network_mpi.or.LIS_masterproc)then
@@ -724,7 +702,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
                 HYMAP3_routing_struc(n)%bifout(ibif)
         enddo
      endif
-     !ag (21Nov2026) Network MPI phase 2: Full-domain broadcast remains
+     ! Network MPI phase 2: Full-domain broadcast remains
      ! unchanged in legacy mode. Network mode defers sparse scatter until
      ! all operators have run, preserving their original sequence.
      if(.not.use_network_mpi)then
@@ -744,7 +722,6 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      endif ! Network MPI phase 2: legacy bifurcation communication
   endif
   ! ================================================
-  !ag (27Apr2020)
   !Urban flood modeling
   if(flowtype==4)then
      ! Urban network MPI: Exchange only cross-processor drainage links.
@@ -754,7 +731,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
         ! receiving rank adds drainage and river inflow in global order.
         call HYMAP3_network_accumulate_urban(n,drout,drinf,rivinf)
      else
-        !ag (21Nov2026) Urban network MPI: Unmodified legacy MPI fallback.
+        ! Urban network MPI: Unmodified legacy MPI fallback.
         call HYMAP3_gather_tiles(n,drout,drout_glb)
         if(LIS_masterproc) then
            !get global grid inflow
@@ -776,7 +753,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
              LIS_mpi_comm, status)
 #endif
         call HYMAP3_map_g2l(n, drinf_glb,drinf)
-        !ag (21Nov2026) Urban network MPI: Water-balance correction in
+        ! Urban network MPI: Water-balance correction in
         ! LEGACY mode: the original code increased rivinf_glb on root
         ! for drains entering rivers, but never distributed that change.
 #if (defined SPMD)
@@ -874,7 +851,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
         enddo
      endif
 
-     !ag (21Nov2026) Network MPI phase 2: Original global broadcasts
+     ! Network MPI phase 2: Original global broadcasts
      ! remain active only for option 0. Network mode returns sparse data
      ! once, after all optional operators have finished their updates.
      if(.not.use_network_mpi)then
@@ -902,11 +879,11 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
         call HYMAP3_map_g2l(n, fldout_glb,fldout)
         call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
         call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
-     endif !ag (21Nov2026) Network MPI phase 2: legacy reservoir communication
+     endif ! Network MPI phase 2: legacy reservoir communication
   endif
 
   ! ================================================
-  !ag (30Apr2021): water management rules
+  ! water management rules
   if(HYMAP3_routing_struc(n)%managflag==1)then
      if(LIS_masterproc) then
         do ic=1,HYMAP3_routing_struc(n)%nmanag
@@ -930,7 +907,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
                 rivinf_glb(icg_down1))
         enddo
      endif
-     !ag (21Nov2026) Network MPI phase 2: Defer updates to sparse scatter.
+     ! Network MPI phase 2: Defer updates to sparse scatter.
      if(.not.use_network_mpi)then
 #if (defined SPMD)
         call MPI_BCAST(rivout_glb, &
@@ -954,11 +931,10 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
         call HYMAP3_map_g2l(n, fldout_glb,fldout)
         call HYMAP3_map_g2l(n, rivinf_glb,rivinf)
         call HYMAP3_map_g2l(n, fldinf_glb,fldinf)
-     endif !ag (21Nov2026) Network MPI phase 2: legacy management communication
+     endif ! Network MPI phase 2: legacy management communication
   endif
   ! ================================================
-  !ag (9Aug2020)
-  !ag (20Apr2021): fixes for global loop and rivout/fldout updates
+  !fixes for global loop and rivout/fldout updates
   !direct streamflow insertion
   if(HYMAP3_routing_struc(n)%insertflag==1)then
      if(LIS_masterproc) then
@@ -1010,7 +986,7 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      endif !Network MPI phase 2: legacy streamflow insertion communication
   endif
 
-  !ag (21Nov2026) Network MPI phase 2: All optional operators have now
+  ! Network MPI phase 2: All optional operators have now
   ! executed in their ORIGINAL order on master. Return only changed-cell
   ! flows to their owning ranks. One sparse gather/scatter per substep
   ! replaces multiple global gathers and broadcasts.
@@ -1058,9 +1034,9 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      surfws(ic)=1e3*(rivsto(ic)+fldsto(ic))/grarea(ic)
   enddo
 
-  !ag (21Nov2026) Network MPI: Direct route holds only small halo.
+  ! Network MPI: Direct route holds only small halo.
   if(use_network_mpi)then
-     !ag (21Nov2026) MPI numerical parity: Free frozen local history
+     ! MPI numerical parity: Free frozen local history
      ! buffers only after all hydraulic cells have completed this substep.
      ! Keep preallocated scratch arrays for next routing substep.
   else
@@ -1075,11 +1051,8 @@ subroutine HYMAP3_model_core(n, it, mis, nseqall, nz, time, dt,  &
      deallocate(fldsto_glb)
      deallocate(fldout_glb)
   endif
-  !ag(27Apr2020)
   if(allocated(drinf_glb))deallocate(drinf_glb)
-  !ag(11Oct2024)
   if(allocated(runoff_glb))deallocate(runoff_glb)
-  !ag(5Apr2025)
   if(allocated(sfcelv_glb))deallocate(sfcelv_glb)
 
 end subroutine HYMAP3_model_core

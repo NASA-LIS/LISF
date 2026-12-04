@@ -40,7 +40,7 @@ contains
     real, intent(in) :: zdrout
     real, intent(in) :: zdrinf
     real, intent(in) :: rivdph
-    !ag (21Nov2026) Urban network MPI: Both values are read before update.
+    ! Urban network MPI: Both values are read before update.
     real, intent(inout) :: zrivsto
     real, intent(inout) :: zdrsto
 

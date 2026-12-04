@@ -42,13 +42,13 @@ module HYMAP3_routingMod
   use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   use LIS_topoMod
   use HYMAP3_netcdf_utilsMod
-  !ag(22Nov2026) Independent catchment partitioning and LIS transfer plan.
+  ! Independent catchment partitioning and LIS transfer plan.
   use HYMAP3_catchmentPartMod
   use HYMAP3_catchmentMapMod
   use HYMAP3_catchmentMPIMod
-  !ag(23Nov2026) Initialization-only processor decomposition diagnostics.
+  ! Initialization-only processor decomposition diagnostics.
   use HYMAP3_decompDiagMod
-  !ag(23Nov2026) Native vector graph and sparse LIS area mapping.
+  ! Native vector graph and sparse LIS area mapping.
   use HYMAP3_vectorNativeMod
   use HYMAP3_vectorInitMapMod
   use HYMAP3_vectorAreaMapMod
@@ -68,14 +68,14 @@ module HYMAP3_routingMod
   public :: HYMAP3_map_gxy2l_index
   public :: HYMAP3_map_l2g_index
   public :: HYMAP3_match_points
-  !ag (21Nov2026) Network MPI: Precomputed river-link communication;
+  ! Network MPI: Precomputed river-link communication;
   ! leave the original gather/map functions above intact for fallback.
   public :: HYMAP3_network_exchange_downstates
   public :: HYMAP3_network_accumulate_inflows
-  !ag (21Nov2026) Urban network MPI: Urban drainage sparse exchange.
+  ! Urban network MPI: Urban drainage sparse exchange.
   public :: HYMAP3_network_build_urban
   public :: HYMAP3_network_accumulate_urban
-  !ag (21Nov2026) Network MPI phase 2: Sparse, owner-to-master and
+  ! Network MPI phase 2: Sparse, owner-to-master and
   ! master-to-owner exchanges only for optional operator grid cells.
   public :: HYMAP3_network_build_operator_map
   public :: HYMAP3_network_operator_gather
@@ -90,7 +90,7 @@ module HYMAP3_routingMod
 
   public :: HYMAP3_routing_struc
 
-  !ag (21Nov2026) Network MPI: Communication plan is independent of
+  ! Network MPI: Communication plan is independent of
   ! rectangular processor boundaries. Each cross-rank river link is an
   ! upstream -> downstream edge; the same edge transports downstream
   ! hydraulic states in reverse and upstream discharge contributions forward.
@@ -113,7 +113,7 @@ module HYMAP3_routingMod
                                                 ! halo slot (0 if local)
      integer, allocatable :: remote_up_slot(:)  ! global upstream ->
                                                 ! remote flux slot
-     !ag (22Nov2026) MPI performance: Peers and reusable workspace are
+     ! MPI performance: Peers and reusable workspace are
      !constructed
      ! ONCE at initialization; preserve original per-peer message ordering.
      integer, allocatable :: out_peer(:),in_peer(:)
@@ -126,14 +126,14 @@ module HYMAP3_routingMod
                                                 ! upstream IDs
      integer, allocatable :: up_global(:)       ! sorted by global source
                                                 ! within each dest
-     !ag (21Nov2026) Network MPI phase 2: Ownership-sorted unique cells
+     ! Network MPI phase 2: Ownership-sorted unique cells
      ! touched by reservoirs, bifurcations, management, or gauge insertion.
      ! Prepared once, reused across every routing substep.
      integer :: noperator = 0
      integer, allocatable :: op_gid(:)
      integer, allocatable :: op_count(:) ! 0:LIS_npes-1
      integer, allocatable :: op_off(:)   ! 0:LIS_npes
-     !ag (21Nov2026) Urban network MPI: Dedicated urban-drainage graph.
+     ! Urban network MPI: Dedicated urban-drainage graph.
      ! Urban transport includes EVERY valid NEXT_GLB edge, whereas the
      ! standard river graph excludes outlet cells. Independent adjacency
      ! avoids changing the validated river-routing accumulation sequence.
@@ -144,7 +144,7 @@ module HYMAP3_routingMod
      integer, allocatable :: urban_in_src_global(:)
      integer, allocatable :: urban_remote_up_slot(:)
      integer, allocatable :: urban_up_ptr(:),urban_up_global(:)
-     !ag (22Nov2026) MPI performance: Urban peers/workspace, persistent per
+     ! MPI performance: Urban peers/workspace, persistent per
      ! nest.
      integer, allocatable :: urban_out_peer(:),urban_in_peer(:)
      real, allocatable :: urban_sendbuf(:),urban_recvbuf(:)
@@ -175,24 +175,23 @@ module HYMAP3_routingMod
      integer, allocatable :: outlet_glb(:)   !outlet flag: 0 - river; 1 - ocean
      integer, allocatable :: next(:)        !downstream grid cell
      integer, allocatable :: next_glb(:)        !downstream grid cell
-     !ag (22Nov2026) Network MPI: Optimized grid-cell link communication
+     ! Network MPI: Optimized grid-cell link communication
      ! is enabled by default. Set option 0 explicitly to retain the
      ! original full-domain gather/broadcast implementation.
      integer :: network_mpi_flag = 1
-     !ag(22Nov2026) Preview mode only. Existing rectangular routing runs
+     ! Preview mode only. Existing rectangular routing runs
      ! unchanged while catchment ownership and transfer lists are audited.
      integer :: catchment_preview_flag = 0
-     !ag(23Nov2026) Log decomposition statistics for every simulation.
+     ! Log decomposition statistics for every simulation.
      ! NetCDF diagnostic maps remain opt-in; no hydrological calculations
      ! change.
      integer :: decomposition_log_flag = 1
      integer :: decomposition_nc_flag = 0
      character(LIS_CONST_PATH_LEN) :: decomposition_nc_dir = '.'
-     !ag(22Nov2026) New active ownership; never alter LIS's rectangular
+     ! New active ownership; never alter LIS's rectangular
      ! routing tile counts. The old preview flag retains its diagnostics.
      logical :: catchment_active = .false.
-     logical :: catchment_initialized = .false. ! ag(22Nov2026) active
-                                                ! indices are ready
+     logical :: catchment_initialized = .false. ! active indices are ready
      integer, allocatable :: catchment_rect_index(:) ! global ID ->
                                                      ! LIS rank-order index
      integer, allocatable :: catchment_rect_seqx(:),catchment_rect_seqy(:)
@@ -225,7 +224,7 @@ module HYMAP3_routingMod
      real,    allocatable :: rivwth(:,:)      !river width [m]
      real,    allocatable :: rivhgt(:,:)        !river heihgt [m]
      real                 :: rslpmin          !minimum slope [-]
-     !ag(01Dec2026) Configurable inertia slope limits, new defaults.
+     ! Configurable inertia slope limits, new defaults.
      real                 :: rslpmax = 1.       !maximum river slope [m/m]
      real                 :: bckslpmax = -1.e-3 !minimum backwater slope [m/m]
      real                 :: fslpmax = 1.       !maximum absolute floodplain
@@ -267,12 +266,10 @@ module HYMAP3_routingMod
      real                 :: rstInterval
      character*20         :: startMode
      integer              :: mo
-     !ag (04Jun2012)
      integer              :: flowtype     !flow type flag
      integer              :: linresflag   !linear reservoir (time delay) flag
      integer              :: evapflag     !evaporation from open water flag
 
-     !ag (03May2017)
      real,   allocatable  :: ewat(:,:)     !potential evaporation from open
                                            ! waters [km m-2 s-1]
      real,   allocatable  :: edif(:,:) !differential evapotranspiration
@@ -281,7 +278,6 @@ module HYMAP3_routingMod
                                        ! as input in HyMAP [km m-2 s-1]
 
      integer              :: dwiflag      !deep water infiltration flag
-     !ag (11Sep2015)
      integer              :: steptype     !time step type flag
 
      character(LIS_CONST_PATH_LEN) :: LISdir     !if LIS output is being read
@@ -297,7 +293,6 @@ module HYMAP3_routingMod
 
      real,    allocatable  :: dtaout(:,:)
 
-     !ag (30Jan2016)
      ! === timer variables ====================
      real                 :: dt_proc
 
@@ -315,12 +310,9 @@ module HYMAP3_routingMod
      integer              :: resopflag
      character(LIS_CONST_PATH_LEN) :: resopdir
      character(LIS_CONST_PATH_LEN) :: resopheader
-     !ag (29Jun2016)
      integer              :: floodflag
      character(LIS_CONST_PATH_LEN) :: HYMAP_dfile
-     !ag(17Apr2024)
      integer, allocatable :: resoptype(:)
-     !ag(11Oct2024)
      real,   allocatable  :: elevtn_resop(:)
      real,   allocatable  :: fldhgt_resop(:,:)
      real,   allocatable  :: fldstomax_resop(:,:)
@@ -336,7 +328,6 @@ module HYMAP3_routingMod
      integer              :: enable2waycpl
      real                 :: fldfrc2waycpl
 
-     !ag(27Apr2020)
      ! === urban drainage and flood modeling ===
      real,   allocatable  :: drsto(:,:)      !urban drainage network water
                                              ! storage [m3]
@@ -371,7 +362,6 @@ module HYMAP3_routingMod
                                               ! ciment pipes [-]
      real                        :: drslp      ! drainage system slope [m/m]
 
-     !ag(8Aug2020)
      ! === direct streamflow insertion variables/parameters ===
      integer, allocatable :: insertloc(:)
      real*8,  allocatable :: tinsert(:,:)
@@ -383,7 +373,6 @@ module HYMAP3_routingMod
      character(LIS_CONST_PATH_LEN) :: insertdir
      character(LIS_CONST_PATH_LEN) :: insertheader
 
-     !ag(30Mar2021)
      ! === sea level variables/parameters ===
      integer, allocatable  :: outletid(:)      !outlet identification
      real*8,  allocatable  :: tsealevel(:,:)   !date/time for sea level time
@@ -406,7 +395,6 @@ module HYMAP3_routingMod
                                                        ! of outlet under
                                                        ! varying sea level
                                                        ! effect
-     !ag
      ! === water management variables/parameters ===
      integer, allocatable  :: managact(:)
      integer, allocatable  :: managloc(:,:)
@@ -418,7 +406,7 @@ module HYMAP3_routingMod
                                              ! management
      integer               :: managflag
      character(LIS_CONST_PATH_LEN) :: managheader
-     !ag(30Mar2022)
+
      ! === bifurcation variables/parameters ===
      integer               :: bifflag          !bifurcation flag
      character(LIS_CONST_PATH_LEN) :: biffile  !bifurcation pathway input file
@@ -444,7 +432,6 @@ module HYMAP3_routingMod
                                                ! downstream grids composing
                                                ! bifurcation
 
-     !ag(23Feb2023)
      ! === levee variables/parameters ===
      integer               :: levflag          !levee flag
      real,    allocatable  :: levhgt(:)        !levee elevation above surface
@@ -458,13 +445,11 @@ module HYMAP3_routingMod
                                                ! levee elevation - excludes
                                                ! river storage [m3]
 
-     !ag(8Nov2024)
      ! === slope constraints ===
      real,    allocatable  :: rivslp(:)        !riverbed slope [m/m]
      real,    allocatable  :: maxsfcslp(:)     !upper threshold (max. allowed)
                                                ! surface slope [m/m]
 
-     !ag(4Apr2025)
      ! === Yassin's reservoir operation scheme ===
      character(LIS_CONST_PATH_LEN) :: resopncfile
      real*8,   allocatable :: maxsto_resop(:)
@@ -485,11 +470,10 @@ module HYMAP3_routingMod
      real*8,   allocatable :: vol_curve_resop(:,:)
      integer               :: ncurve_max_resop
 
-     !ag(14Apr2025)
      ! === vector-based HyMAP implementation ===
      character(LIS_CONST_PATH_LEN) :: vecfile  !vector input file
      integer               :: vecflag          !vector input flag
-     !ag(23Nov2026) Permanent global vector network, independent of MPI ranks.
+     ! Permanent global vector network, independent of MPI ranks.
      integer :: vector_global_count = 0
      integer, allocatable :: vector_gid(:),vector_next_glb(:), &
           vector_outlet_glb(:)
@@ -498,7 +482,6 @@ module HYMAP3_routingMod
      type(HYMAP3_vector_area_map_dec) :: vector_area_map
      type(HYMAP3_catchment_transfer_dec) :: vector_area_transfer
 
-     !ag(4Apr2025)
      ! ===== runoff bias correction =====
      integer              :: rbiasflag       !total runoff bias correction flag
      real,    allocatable :: rbias_ratio(:)  !total runoff bias correction
@@ -518,13 +501,10 @@ contains
 !
   subroutine HYMAP3_routingInit
     !USES:
-    !ag(6Apr2022)
     use HYMAP3_bifMod
     use HYMAP3_initMod
-    !ag(1May2021)
     use HYMAP3_managMod
     use HYMAP3_modelMod
-    !ag(27Apr2020)
     use HYMAP3_urbanMod
     use LIS_coreMod
     use LIS_logMod
@@ -551,7 +531,6 @@ contains
     character*100        :: ctitle
     character*10         :: time
     character*20         :: flowtype
-    !ag (11Sep2015)
     character*20         :: steptype
 
     integer              :: floodflag
@@ -559,18 +538,14 @@ contains
     integer              :: evapflag
     integer              :: dwiflag
 
-    !ag (19Feb2016)
     real,    allocatable :: tmp_real(:,:),tmp_real_nz(:,:,:)
     integer, allocatable :: mask(:,:),maskg(:,:)
 
-    !ag (11Mar2016)
     integer, external  :: LIS_create_subdirs
 
-    !ag (03Apr2017)
     integer       :: m
     integer       :: gdeltas
 
-    !ag (12Sep2019)
     type(ESMF_Field)     :: rivsto_field
     type(ESMF_Field)     :: fldsto_field
     type(ESMF_Field)     :: fldfrc_field
@@ -602,7 +577,6 @@ contains
     character*20         :: alglist(10)
     logical              :: Routing_DAvalid
 
-    !ag(7Sep2022)
     ! === bifurcation local variables/parameters ===
     real,    allocatable :: elevtn_glb(:)      !river bed elevation [m]
     real,    allocatable :: grarea_glb(:)      !area of the grid [m^2]
@@ -614,11 +588,10 @@ contains
     real,    allocatable :: rivelv_glb(:)      !elevation of river bed [m]
     real*8               :: bifelv1,bifsto1
     integer              :: ibif,ielv,ic,icg,iz
-    !ag(11Oct2024)
 
     integer              :: iresop
     real                 :: cadp
-    !ag(01Dec2026) Optional local-inertia slope caps from lis.config.
+    ! Optional local-inertia slope caps from lis.config.
     real                 :: rslpmax, bckslpmax, fslpmax
 
     integer              :: ngres, icg_down, ix, iy, l
@@ -626,15 +599,13 @@ contains
     integer, allocatable :: id_global_resop(:)
     logical              :: flag_x,flag_y
 
-    !ag(25Jan2026)
     real,    allocatable :: node_lon(:),node_lat(:),uparea(:)
     real,    allocatable :: node_lon_glb(:),node_lat_glb(:)
     integer, allocatable :: node_x_glb(:),node_y_glb(:),resop_mask_glb(:)
     real*8,  allocatable :: resop_lon(:),resop_lat(:),resop_uparea(:)
     integer, allocatable :: resop_id_tmp(:), node_id_tmp(:)
 
-    !ag(18Jun2026)
-    !ag(22Nov2026) Catchment-partition initialization diagnostics.
+    ! Catchment-partition initialization diagnostics.
     integer, allocatable :: catch_load(:),catch_source(:)
     integer :: catch_status, catch_cut, catch_dx, catch_dy, catch_gid
     real, allocatable :: catch_grid(:,:,:),catch_back(:,:,:),catch_vec(:,:)
@@ -642,7 +613,6 @@ contains
 
     integer, allocatable :: resop_x(:),resop_y(:)
 
-    !ag(3Jul2026)
     real,    allocatable :: uparea_glb(:)      !drainage area  [m^2]
 
     external :: initrunoffdata
@@ -664,7 +634,7 @@ contains
        HYMAP3_routing_struc(n)%dt_proc  = 0.
     enddo
 
-    !ag (22Nov2026) Network MPI: Default to the optimized communication.
+    ! Network MPI: Default to the optimized communication.
     ! lis.config can explicitly specify 0 for the legacy fallback or 1
     ! for the optimized implementation. The vector-input exclusion remains.
     do n=1,LIS_rc%nnest
@@ -687,7 +657,7 @@ contains
        enddo
     endif
 
-    !ag(23Nov2026) Report decomposition statistics by default.
+    ! Report decomposition statistics by default.
     ! NetCDF output is optional and does not change the routing state.
     call ESMF_ConfigFindLabel(LIS_config, &
          "HYMAP3 decomposition diagnostics:",rc=status)
@@ -722,7 +692,7 @@ contains
        enddo
     endif
 
-    !ag(23Nov2026) Optional destination for decomposition NetCDF maps.
+    ! Optional destination for decomposition NetCDF maps.
     ! The default is the LIS working directory; the directory must exist.
     call ESMF_ConfigFindLabel(LIS_config, &
          "HYMAP3 decomposition NetCDF directory:",rc=status)
@@ -735,7 +705,7 @@ contains
        enddo
     endif
 
-    !ag(22Nov2026) This is explicitly a NON-ACTIVATING preview.
+    ! This is explicitly a NON-ACTIVATING preview.
     ! It checks the graph, catchment loads and LIS->HyMAP MPI schedules
     ! without changing LIS_rc%nroutinggrid, the routing tiles or physics.
     call ESMF_ConfigFindLabel(LIS_config,&
@@ -754,7 +724,7 @@ contains
        enddo
     endif
 
-    !ag(22Nov2026) Active catchment-based processing is independent of
+    ! Active catchment-based processing is independent of
     ! the input's 2-D-to-1-D conversion. Rectangular remains the default.
     call ESMF_ConfigFindLabel(LIS_config, &
          "HYMAP3 processor decomposition:",rc=status)
@@ -783,7 +753,6 @@ contains
        enddo
     endif
 
-    !ag(14Apr2025)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 vector input file:",rc=status)
     do n=1, LIS_rc%nnest
@@ -796,7 +765,7 @@ contains
                '[INFO] HYMAP3 parameters in 1D vector mode'
           !if vector input file is provided, vecflag gets value 1
           HYMAP3_routing_struc(n)%vecflag=1
-          !ag(23Nov2026) Native vectors require catchment ownership. Do
+          ! Native vectors require catchment ownership. Do
           ! not override an accidental rectangular selection silently.
           if(.not.HYMAP3_routing_struc(n)%catchment_active)then
              write(LIS_logunit,*) &
@@ -804,7 +773,7 @@ contains
                   'decomposition: catchment'
              call LIS_endrun()
           endif
-          !ag(23Nov2026) Native vectors have no rectangular routing owner.
+          ! Native vectors have no rectangular routing owner.
           ! Routing itself uses LIS's established network MPI plan.
           HYMAP3_routing_struc(n)%catchment_active=.true.
           HYMAP3_routing_struc(n)%catchment_preview_flag=0
@@ -839,11 +808,10 @@ contains
        else
           write(LIS_logunit,*) '[INFO] HYMAP3 parameters in 2D grid mode'
        endif
-       !ag(23Nov2026) Diagnostics for native vectors use global reach IDs.
+       ! Diagnostics for native vectors use global reach IDs.
        ! The old grid-only PREVIEW guard must not reject native input.
     enddo
 
-    !ag (12Sep2019)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 enable 2-way coupling:",rc=status)
     do n=1, LIS_rc%nnest
@@ -899,7 +867,7 @@ contains
 
     !Local inertia is the default routing method
     flowtype="local inertia"
-    !ag (13Apr2016)
+
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 routing method:",rc=status)
     if(status==0)call ESMF_ConfigGetAttribute(LIS_config,&
@@ -913,7 +881,6 @@ contains
           HYMAP3_routing_struc(n)%flowtype = 3
        elseif(flowtype.eq."hybrid") then
           HYMAP3_routing_struc(n)%flowtype = 0
-          !ag(27Apr2020)
        elseif(flowtype.eq."urban") then
           HYMAP3_routing_struc(n)%flowtype = 4
        else
@@ -925,7 +892,7 @@ contains
        write(LIS_logunit,*)"[INFO] HYMAP3 routing method: ",trim(flowtype)
     enddo
 
-    !ag(01Dec2026) Local-inertia slope limits. The new values are used
+    ! Local-inertia slope limits. The new values are used
     ! when the labels are absent; users may restore the LISF master values
     ! by specifying all three options in lis.config.
     rslpmax = 1.
@@ -971,7 +938,6 @@ contains
 
     !adaptive is the default time step method
     steptype="adaptive"
-    !ag (11Sep2015)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 routing model time step method:",rc=status)
     if(status==0)call ESMF_ConfigGetAttribute(LIS_config,&
@@ -1061,7 +1027,6 @@ contains
        endif
     enddo
 
-    !ag (8Aug2020)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 discharge direct insertion:",rc=status)
     do n=1, LIS_rc%nnest
@@ -1105,7 +1070,6 @@ contains
        endif
     enddo
 
-    !ag (30Apr2021)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 water management:",rc=status)
     do n=1, LIS_rc%nnest
@@ -1122,7 +1086,6 @@ contains
        endif
     enddo
 
-    !ag (30Mar2021)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 sea level:",rc=status)
     do n=1, LIS_rc%nnest
@@ -1174,7 +1137,6 @@ contains
        endif
     enddo
 
-    !ag(30Mar2022)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 river bifurcation:",rc=status)
     do n=1, LIS_rc%nnest
@@ -1188,7 +1150,6 @@ contains
                HYMAP3_routing_struc(n)%biffile,rc=status)
           call LIS_verify(status,&
                "HYMAP3 river bifurcation pathway file: not defined")
-          !ag(27Jul2025)
           !get number of bifurcations and elevations
           call HYMAP3_read_header_size1(HYMAP3_routing_struc(n)%biffile,&
                HYMAP3_routing_struc(n)%nbif, &
@@ -1196,7 +1157,6 @@ contains
        endif
     enddo
 
-    !ag(23Feb2023)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 levee:",rc=status)
     do n=1, LIS_rc%nnest
@@ -1205,8 +1165,6 @@ contains
             HYMAP3_routing_struc(n)%levflag,rc=status)
     enddo
 
-
-    !ag (11Nov2025)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 runoff bias correction:",rc=status)
     do n=1, LIS_rc%nnest
@@ -1218,7 +1176,7 @@ contains
             HYMAP3_routing_struc(n)%rbiasflag
     enddo
 
-    !ag(23Nov2026) Native-vector optional operators require global reach-ID
+    ! Native-vector optional operators require global reach-ID
     ! indexing; the 2-D grid/rectangle lookups below are not valid for vectors.
     ! Check BEFORE reading parameters or allocating optional operator fields.
     ! Keep the existing operators unchanged for gridded HyMAP-3.
@@ -1241,12 +1199,10 @@ contains
     write(LIS_logunit,*) '[INFO] Initializing HYMAP3....'
     !allocate matrixes
     do n=1, LIS_rc%nnest
-       !ag(14Apr2025)
        if(HYMAP3_routing_struc(n)%vecflag==0)then
           write(LIS_logunit,*)'[INFO] columns and rows', &
                LIS_rc%lnc(n),LIS_rc%lnr(n)
 
-          !ag (19Feb2016)
           allocate(HYMAP3_routing_struc(n)%nextx( &
                LIS_rc%gnc(n),LIS_rc%gnr(n)))
           ctitle = 'HYMAP_flow_direction_x'
@@ -1281,7 +1237,7 @@ contains
                mask,HYMAP3_routing_struc(n)%nseqall)
 
        elseif(HYMAP3_routing_struc(n)%vecflag==1)then
-          !ag(23Nov2026) nseqall already contains THIS MPI rank's river
+          ! nseqall already contains THIS MPI rank's river
           ! elements; vector_global_count remains the global dimension.
           if(HYMAP3_routing_struc(n)%nseqall<1)then
              write(LIS_logunit,*) &
@@ -1303,7 +1259,7 @@ contains
             LIS_mpi_comm,status)
 #else
        LIS_rc%glbnroutinggrid(n) = LIS_rc%nroutinggrid(n)
-       !ag(22Nov2026) Global LIS rectangle offsets are also required
+       ! Global LIS rectangle offsets are also required
        ! by the catchment redistribution when running without SPMD.
        LIS_routing_gdeltas(n,0)=LIS_rc%nroutinggrid(n)
        LIS_routing_goffsets(n,0)=0
@@ -1413,7 +1369,6 @@ contains
        allocate(HYMAP3_routing_struc(n)%bsfdwi_ratio( &
             HYMAP3_routing_struc(n)%nseqall))
 
-       !ag(27Apr2020)
        allocate(HYMAP3_routing_struc(n)%drstomax( &
             HYMAP3_routing_struc(n)%nseqall))
        allocate(HYMAP3_routing_struc(n)%droutlet( &
@@ -1427,7 +1382,6 @@ contains
        allocate(HYMAP3_routing_struc(n)%drtotlgh( &
             HYMAP3_routing_struc(n)%nseqall))
 
-       !ag(8Aug2020)
        if(HYMAP3_routing_struc(n)%insertflag==1)then
           allocate(HYMAP3_routing_struc(n)%insertloc( &
                HYMAP3_routing_struc(n)%ninsert))
@@ -1439,7 +1393,6 @@ contains
                HYMAP3_routing_struc(n)%ntinsert))
        endif
 
-       !ag(23Feb2023)
        allocate(HYMAP3_routing_struc(n)%levhgt( &
             HYMAP3_routing_struc(n)%nseqall))
 
@@ -1481,7 +1434,7 @@ contains
 
           allocate(HYMAP3_routing_struc(n)%dtaout( &
                HYMAP3_routing_struc(n)%nseqall,1))
-          !ag (19Jan2016)
+
           allocate(HYMAP3_routing_struc(n)%rivout_pre( &
                HYMAP3_routing_struc(n)%nseqall,1))
           allocate(HYMAP3_routing_struc(n)%rivdph_pre( &
@@ -1492,25 +1445,20 @@ contains
                HYMAP3_routing_struc(n)%nseqall,1))
           allocate(HYMAP3_routing_struc(n)%fldelv1( &
                HYMAP3_routing_struc(n)%nseqall,1))
-          !ag (03May2017)
           allocate(HYMAP3_routing_struc(n)%ewat( &
                HYMAP3_routing_struc(n)%nseqall,1))
           allocate(HYMAP3_routing_struc(n)%edif( &
                HYMAP3_routing_struc(n)%nseqall,1))
-          !ag (12Sep2019)
           allocate(HYMAP3_routing_struc(n)%rivstotmp( &
                HYMAP3_routing_struc(n)%nseqall,1))
           allocate(HYMAP3_routing_struc(n)%fldstotmp( &
                HYMAP3_routing_struc(n)%nseqall,1))
           allocate(HYMAP3_routing_struc(n)%fldfrctmp( &
                HYMAP3_routing_struc(n)%nseqall,1))
-          !ag(27Apr2020)
           allocate(HYMAP3_routing_struc(n)%drsto( &
                HYMAP3_routing_struc(n)%nseqall,1))
           allocate(HYMAP3_routing_struc(n)%drout( &
                HYMAP3_routing_struc(n)%nseqall,1))
-
-          !ag(22May2024)
           allocate(HYMAP3_routing_struc(n)%levstomax( &
                HYMAP3_routing_struc(n)%nseqall,1))
           allocate(HYMAP3_routing_struc(n)%fldstoatlev( &
@@ -1555,7 +1503,6 @@ contains
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
           allocate(HYMAP3_routing_struc(n)%dtaout( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
-          !ag (19Jan2016)
           allocate(HYMAP3_routing_struc(n)%rivout_pre( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
           allocate(HYMAP3_routing_struc(n)%rivdph_pre( &
@@ -1566,24 +1513,20 @@ contains
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
           allocate(HYMAP3_routing_struc(n)%fldelv1( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
-          !ag (03May2017)
           allocate(HYMAP3_routing_struc(n)%ewat( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
           allocate(HYMAP3_routing_struc(n)%edif( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
-          !ag (12Sep2019)
           allocate(HYMAP3_routing_struc(n)%rivstotmp( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
           allocate(HYMAP3_routing_struc(n)%fldstotmp( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
           allocate(HYMAP3_routing_struc(n)%fldfrctmp( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
-          !ag(27Apr2020)
           allocate(HYMAP3_routing_struc(n)%drsto( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
           allocate(HYMAP3_routing_struc(n)%drout( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
-          !ag(22May2024)
           allocate(HYMAP3_routing_struc(n)%levstomax( &
                HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n)))
           allocate(HYMAP3_routing_struc(n)%fldstoatlev( &
@@ -1592,12 +1535,10 @@ contains
                HYMAP3_routing_struc(n)%nseqall,&
                HYMAP3_routing_struc(n)%nz,LIS_rc%nensem(n)))
        endif
-       !ag(9Oct2024)
        allocate(HYMAP3_routing_struc(n)%outletid( &
             HYMAP3_routing_struc(n)%nseqall))
        HYMAP3_routing_struc(n)%outletid=HYMAP3_routing_struc(n)%imis
 
-       !ag(11Nov2025)
        allocate(HYMAP3_routing_struc(n)%rbias_ratio( &
             HYMAP3_routing_struc(n)%nseqall))
 
@@ -1649,22 +1590,18 @@ contains
        HYMAP3_routing_struc(n)%surfws=0.0
        HYMAP3_routing_struc(n)%dtaout=1000000.
 
-       !ag (19Jan2016)
        HYMAP3_routing_struc(n)%rivout_pre=0.0
        HYMAP3_routing_struc(n)%rivdph_pre=0.0
        HYMAP3_routing_struc(n)%fldout_pre=0.0
        HYMAP3_routing_struc(n)%flddph_pre=0.0
        HYMAP3_routing_struc(n)%fldelv1=0.0
 
-       !ag (03May2017)
        HYMAP3_routing_struc(n)%ewat=0.0
        HYMAP3_routing_struc(n)%edif=0.0
 
-       !ag(27Apr2020)
        HYMAP3_routing_struc(n)%drsto=0.0
        HYMAP3_routing_struc(n)%drout=0.0
 
-       !ag(8Aug2020)
        if(HYMAP3_routing_struc(n)%insertflag==1)then
           HYMAP3_routing_struc(n)%insertloc = &
                real(HYMAP3_routing_struc(n)%imis)
@@ -1674,24 +1611,22 @@ contains
                real(HYMAP3_routing_struc(n)%imis)
        endif
 
-       !ag(22May2024)
        HYMAP3_routing_struc(n)%levstomax=0.0
        HYMAP3_routing_struc(n)%fldstoatlev=0.0
        HYMAP3_routing_struc(n)%fldonlystomax=0.0
     enddo
 
     do n=1, LIS_rc%nnest
-       !ag(15May2025)
        !read grid-based input parameters
        if(HYMAP3_routing_struc(n)%vecflag==0)then
           write(LIS_logunit,*) '[INFO] Get HYMAP3 cell vector sequence'
-          !ag(25Nov2026) HYMAP3_get_sindex now safely converts links
+          ! HYMAP3_get_sindex now safely converts links
           ! leaving the active routing mask to terminal domain outlets.
           ! The original strict preview guard is superseded: retained
           ! below for traceability but disabled to avoid rejecting these
           ! legitimate terminal links before normalization.
 #if 0
-          !ag(22Nov2026) Guard downstream pointers in the preview BEFORE
+          ! Guard downstream pointers in the preview BEFORE
           ! constructing the global sequence; the original conversion
           ! assumes these coordinates and destination cells are valid.
           if(HYMAP3_routing_struc(n)%catchment_preview_flag==1)then
@@ -1733,7 +1668,7 @@ contains
                HYMAP3_routing_struc(n)%outlet_glb,&
                HYMAP3_routing_struc(n)%next_glb)
 
-          !ag(22Nov2026) Build the ownership and LIS forcing map once.
+          ! Build the ownership and LIS forcing map once.
           ! Preview mode leaves routing rectangular. The catchment mode
           ! activates these mappings after regular initialization completes.
           if(HYMAP3_routing_struc(n)%catchment_preview_flag==1)then
@@ -1770,7 +1705,7 @@ contains
                      trim(catch_message)
                 call LIS_endrun()
              endif
-             !ag(22Nov2026) Construct inverse grid coordinates in GLOBAL
+             ! Construct inverse grid coordinates in GLOBAL
              ! river index order; seqx_glb/seqy_glb are rank-concatenated.
              allocate(HYMAP3_routing_struc(n)%catchment_gx( &
                   LIS_rc%glbnroutinggrid(n)))
@@ -1917,7 +1852,7 @@ contains
                MPI_INTEGER,&
                LIS_mpi_comm,status)
 #else
-          !ag(22Nov2026) Preserve the original rank-order coordinate lists
+          ! Preserve the original rank-order coordinate lists
           ! without MPI; both routing decompositions need this mapping.
           HYMAP3_routing_struc(n)%seqx_glb=HYMAP3_routing_struc(n)%seqx
           HYMAP3_routing_struc(n)%seqy_glb=HYMAP3_routing_struc(n)%seqy
@@ -2044,7 +1979,6 @@ contains
                HYMAP3_routing_struc(n)%seqy,&
                tmp_real,HYMAP3_routing_struc(n)%grarea)
 
-          !ag(30Dec2025)
           if(HYMAP3_routing_struc(n)%linresflag==1)then
             ctitle = 'HYMAP_runoff_time_delay'
             call HYMAP3_read_param_real_2d(ctitle,n,tmp_real)
@@ -2085,7 +2019,6 @@ contains
                  HYMAP3_routing_struc(n)%cntime/86400.
           endif
 
-         !ag (23Nov2016)
           ctitle = 'HYMAP_runoff_dwi_ratio'
           if(HYMAP3_routing_struc(n)%dwiflag==1)then
              call HYMAP3_read_param_real_2d(ctitle,n,tmp_real)
@@ -2099,7 +2032,6 @@ contains
              HYMAP3_routing_struc(n)%rnfdwi_ratio=0.
           endif
 
-          !ag (23Nov2016)
           ctitle = 'HYMAP_baseflow_dwi_ratio'
           if(HYMAP3_routing_struc(n)%dwiflag==1)then
              call HYMAP3_read_param_real_2d(ctitle,n,tmp_real)
@@ -2113,9 +2045,7 @@ contains
              HYMAP3_routing_struc(n)%bsfdwi_ratio=0.
           endif
 
-          !ag (13Apr2016)
           ctitle = 'HYMAP_river_flow_type'
-          !ag(27Apr2020)
           if(HYMAP3_routing_struc(n)%flowtype==0 .or. &
                HYMAP3_routing_struc(n)%flowtype==4)then
              call HYMAP3_read_param_real_2d(ctitle,n,tmp_real)
@@ -2130,7 +2060,6 @@ contains
                   HYMAP3_routing_struc(n)%flowtype
           endif
 
-          !ag (7Dec2020)
           ctitle = 'HYMAP_urban_drainage_outlet'
           if(HYMAP3_routing_struc(n)%flowtype==4)then
              call HYMAP3_read_param_real_2d(ctitle,n,tmp_real)
@@ -2145,7 +2074,6 @@ contains
                   HYMAP3_routing_struc(n)%imis
           endif
 
-          !ag(23Feb2023)
           ctitle = 'HYMAP_levee_height'
           if(HYMAP3_routing_struc(n)%levflag==1)then
              call HYMAP3_read_param_real_2d(ctitle,n,tmp_real)
@@ -2159,7 +2087,6 @@ contains
              HYMAP3_routing_struc(n)%levhgt=0.0
           endif
 
-          !ag(11Nov2025)
           ctitle = 'HYMAP_runoff_bias_correction'
           if(HYMAP3_routing_struc(n)%rbiasflag==1)then
              call HYMAP3_read_param_real_2d(ctitle,n,tmp_real)
@@ -2174,7 +2101,6 @@ contains
           endif
 
 #if (defined SPMD)
-          !ag (21Nov2026) Urban network MPI:
           call MPI_ALLGATHERV(HYMAP3_routing_struc(n)%droutlet,&
                LIS_rc%nroutinggrid(n),MPI_REAL,&
                HYMAP3_routing_struc(n)%droutlet_glb,&
@@ -2183,7 +2109,6 @@ contains
                MPI_REAL,&
                LIS_mpi_comm,status)
 #else
-          !ag (21Nov2026) Urban network MPI: Serial global identity map.
           HYMAP3_routing_struc(n)%droutlet_glb = &
                HYMAP3_routing_struc(n)%droutlet
 #endif
@@ -2192,7 +2117,7 @@ contains
 
           !read vectorized input parameters
        elseif(HYMAP3_routing_struc(n)%vecflag==1)then
-          !ag(23Nov2026) No 2D-to-1D grid step is needed here. The global
+          ! No 2D-to-1D grid step is needed here. The global
           ! vector graph has already been partitioned, and each rank reads
           ! its own parameters in permanent global river-ID order.
           HYMAP3_routing_struc(n)%sindex=0
@@ -2361,7 +2286,7 @@ contains
        endif
     enddo
 
-    !ag (20Sep2016) Correction for cases where parameter maps don't match
+    ! Correction for cases where parameter maps don't match
     do n=1, LIS_rc%nnest
        if(HYMAP3_routing_struc(n)%useens.eq.0) then
           do i=1,HYMAP3_routing_struc(n)%nseqall
@@ -2478,7 +2403,6 @@ contains
        endif
     enddo
 
-    !ag (4Feb2016)
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 reservoir operation option:",rc=status)
     do n=1, LIS_rc%nnest
@@ -2486,7 +2410,7 @@ contains
        call ESMF_ConfigGetAttribute(LIS_config,&
             HYMAP3_routing_struc(n)%resopflag,default=0,rc=status)
 
-       !ag(23Nov2026) Yassin reservoir operations currently translate
+       ! Yassin reservoir operations currently translate
        ! reservoir coordinates with sindex/seqx_glb/seqy_glb. These are
        ! deliberately zero for native vector domains; using them would
        ! access invalid grid indices and corrupt memory. Do not wait for
@@ -2516,7 +2440,7 @@ contains
                HYMAP3_routing_struc(n)%resopheader,rc=status)
           call LIS_verify(status,&
                "HYMAP3 reservoir operation header filename: not defined")
-          !ag(27Jul2025)
+
           call HYMAP3_read_header_size1( &
                trim(HYMAP3_routing_struc(n)%resopheader),&
                HYMAP3_routing_struc(n)%nresop, &
@@ -2541,7 +2465,6 @@ contains
           allocate(HYMAP3_routing_struc(n)%resoptype( &
                HYMAP3_routing_struc(n)%nresop))
 
-          !ag(11Oct2024)
           allocate(HYMAP3_routing_struc(n)%elevtn_resop( &
                HYMAP3_routing_struc(n)%nresop))
           allocate(HYMAP3_routing_struc(n)%fldhgt_resop( &
@@ -2574,7 +2497,6 @@ contains
           HYMAP3_routing_struc(n)%resopalt = &
                real(HYMAP3_routing_struc(n)%imis)
 
-          !ag(11Oct2024)
           HYMAP3_routing_struc(n)%elevtn_resop = &
                real(HYMAP3_routing_struc(n)%imis)
           HYMAP3_routing_struc(n)%fldhgt_resop = &
@@ -2610,7 +2532,6 @@ contains
                HYMAP3_routing_struc(n)%resopoutmin<0.) &
                HYMAP3_routing_struc(n)%resopoutmin=0.
 
-          !ag(11Oct2024)
           allocate(elevtn_glb(LIS_rc%glbnroutinggrid(n)))
           allocate(grarea_glb(LIS_rc%glbnroutinggrid(n)))
           allocate(rivelv_glb(LIS_rc%glbnroutinggrid(n)))
@@ -2668,7 +2589,6 @@ contains
           deallocate(rivstomax_glb)
           deallocate(fldstomax_glb)
 
-          !ag(4Apr2025)
           !Yassin's scheme
        elseif(HYMAP3_routing_struc(n)%resopflag==2)then
           call ESMF_ConfigFindLabel(LIS_config,&
@@ -2700,7 +2620,6 @@ contains
           call HYMAP3_nc_get(trim(HYMAP3_routing_struc(n)%resopncfile),&
                'drain_area', resop_uparea)
 
-          !ag(25Jan2026)
           allocate(node_lon(HYMAP3_routing_struc(n)%nseqall))
           allocate(node_lat(HYMAP3_routing_struc(n)%nseqall))
           allocate(uparea(HYMAP3_routing_struc(n)%nseqall))
@@ -2752,7 +2671,6 @@ contains
              enddo
           enddo
 
-          !ag(18Jun2026)
           allocate(resop_x(ngres))
           allocate(resop_y(ngres))
           call HYMAP3_nc_var_exists(HYMAP3_routing_struc(n)%resopncfile,'x', &
@@ -2980,7 +2898,6 @@ contains
                   HYMAP3_routing_struc(n)%rivlen(i) * &
                   HYMAP3_routing_struc(n)%rivwth(i,1) * &
                   HYMAP3_routing_struc(n)%rivhgt(i,1)
-             !ag(23Feb2023) (22May2024)
              HYMAP3_routing_struc(n)%levstomax(i,1) = &
                   HYMAP3_routing_struc(n)%rivlen(i) * &
                   HYMAP3_routing_struc(n)%rivwth(i,1) * &
@@ -3016,7 +2933,6 @@ contains
                      HYMAP3_routing_struc(n)%rivlen(i) * &
                      HYMAP3_routing_struc(n)%rivwth(i,m) * &
                      HYMAP3_routing_struc(n)%rivhgt(i,m)
-                !ag(23Feb2023) (22May2024)
                 HYMAP3_routing_struc(n)%levstomax(i,m) = &
                      HYMAP3_routing_struc(n)%rivlen(i) * &
                      HYMAP3_routing_struc(n)%rivwth(i,m) * &
@@ -3051,7 +2967,7 @@ contains
        endif
     enddo
 
-    !ag(27Apr2020) - read urban flood data
+    ! read urban flood data
     do n=1, LIS_rc%nnest
        if(HYMAP3_routing_struc(n)%flowtype==4)then
           write(LIS_logunit,*)'[INFO] Setting urban drainage parameters'
@@ -3091,7 +3007,7 @@ contains
        endif
     enddo
 
-    !ag(8Aug2020) - read discharge data for direct insertion
+    ! read discharge data for direct insertion
     do n=1, LIS_rc%nnest
        if(HYMAP3_routing_struc(n)%insertflag==1)then
           call HYMAP3_get_discharge_data( &
@@ -3107,7 +3023,7 @@ contains
        endif
     enddo
 
-    !ag(30Mar2021) - read sea level data
+    ! read sea level data
     do n=1, LIS_rc%nnest
        if(HYMAP3_routing_struc(n)%sealevelflag==1)then
           call HYMAP3_get_sea_level_data(n, &
@@ -3124,7 +3040,7 @@ contains
        endif
     enddo
 
-    !ag(30Apr2021) - read water management header file
+    ! read water management header file
     do n=1, LIS_rc%nnest
        if(HYMAP3_routing_struc(n)%managflag==1)then
           !get number of water management locations
@@ -3158,10 +3074,9 @@ contains
        endif
     enddo
 
-    !ag(7Sep2022) - read bifurcation pathway file
+    ! read bifurcation pathway file
     do n=1, LIS_rc%nnest
        if(HYMAP3_routing_struc(n)%bifflag==1)then
-          !ag(27Jul2025)
           !get number of bifurcations and elevations
           allocate(HYMAP3_routing_struc(n)%bifloc( &
                HYMAP3_routing_struc(n)%nbif,2))
@@ -3283,14 +3198,14 @@ contains
             "HYMAP3 routing model restart file: not defined")
     enddo
 
-    !ag (21Nov2026) Network MPI phase 2: Levees use local geometry and
+    ! Network MPI phase 2: Levees use local geometry and
     ! already work with network MPI. Reservoirs, bifurcations, management,
     ! and streamflow insertion now use compact owner-to-root cell exchange.
     ! This guard is intentionally explicit, never silently skip physics.
     do n=1,LIS_rc%nnest
        if(HYMAP3_routing_struc(n)%network_mpi_flag==1.and. &
             .not.HYMAP3_routing_struc(n)%catchment_active)then
-          !ag (21Nov2026) Urban network MPI:
+          ! Urban network MPI:
           ! Urban is now supported by a separate sparse drainage graph.
           ! Preserve only the pre-existing vector-input exclusion.
           if(HYMAP3_routing_struc(n)%vecflag/=0)then
@@ -3299,7 +3214,7 @@ contains
                   'optional global operator active; using legacy communication'
              HYMAP3_routing_struc(n)%network_mpi_flag=0
           else
-             !ag (21Nov2026) Network MPI: Defer building until every
+             ! Network MPI: Defer building until every
              ! optional physics flag is known, so excluded operators do
              ! not allocate an unused graph.
 #if !(defined SPMD)
@@ -3310,13 +3225,13 @@ contains
              HYMAP3_routing_struc(n)%seqy_glb=HYMAP3_routing_struc(n)%seqy
 #endif
              call HYMAP3_network_build(n)
-             !ag (21Nov2026) Urban network MPI: Precompute directed urban
+             ! Urban network MPI: Precompute directed urban
              ! drainage links once, including sources excluded from the
              ! normal river-flow graph. No global transfers per timestep.
              if(HYMAP3_routing_struc(n)%flowtype==4)then
                 call HYMAP3_network_build_urban(n)
              endif
-             !ag (21Nov2026) Network MPI phase 2: Discover extra edges
+             ! Network MPI phase 2: Discover extra edges
              ! only after all optional operator locations are loaded.
              call HYMAP3_network_build_operator_map(n)
              write(LIS_logunit,*) &
@@ -3330,7 +3245,6 @@ contains
        call initrunoffdata(trim(LIS_rc%runoffdatasource)//char(0))
     endif
 
-    !ag(22Apr2026)
     !coldstart reservoir water storage
     do n=1, LIS_rc%nnest
       if(HYMAP3_routing_struc(n)%resopflag==2.and.&
@@ -3376,7 +3290,6 @@ contains
             rc=status)
        call LIS_verify(status, 'ESMF_StateAdd failed for base flow')
 
-       !hkb (4Mar2016)
        !create LSM interface objects to store evapotranspiration and
        !potential evaporation only if source is readin
        if ( HYMAP3_routing_struc(n)%evapflag .ne. 0 ) then
@@ -3400,7 +3313,6 @@ contains
 
        HYMAP3_routing_struc(n)%mo = -1
 
-       !ag (12Sep2019)
        call ESMF_AttributeSet(LIS_runoff_state(n),"2 way coupling",&
             0, rc=status)
        call LIS_verify(status)
@@ -3853,7 +3765,7 @@ contains
        enddo
     end if
 
-    !ag(22Nov2026) All gridded parameters, initial states, and optional
+    ! All gridded parameters, initial states, and optional
     ! operator metadata are now initialized. Preserve LIS' rectangular
     ! routing tile allocations; only redistribute HyMAP-owned vectors.
     do n=1,LIS_rc%nnest
@@ -3865,7 +3777,7 @@ contains
              call LIS_endrun()
           endif
           if(HYMAP3_routing_struc(n)%vecflag==1)then
-             !ag(23Nov2026) Native parameters are already catchment-local.
+             ! Native parameters are already catchment-local.
              ! Never call the gridded state-permutation helper.
              if(HYMAP3_routing_struc(n)%resopflag/=0.or. &
                   HYMAP3_routing_struc(n)%bifflag/=0.or. &
@@ -3894,7 +3806,7 @@ contains
        endif
     enddo
 
-    !ag(23Nov2026) Compute loads and hydrologic cross-rank links from
+    ! Compute loads and hydrologic cross-rank links from
     ! permanent global river IDs; never change the routing ownership.
     ! The master alone writes logs/maps; no extra MPI transfers are needed.
     if(LIS_masterproc)then
@@ -3913,7 +3825,7 @@ contains
 
   end subroutine HYMAP3_routingInit
   !=============================================
-  !ag(22Nov2026) Move original LIS-owned HyMAP vectors to the catchment
+  ! Move original LIS-owned HyMAP vectors to the catchment
   ! processors. Global river IDs remain unchanged and provide the only
   ! correspondence. LIS_rc%nroutinggrid and LIS_routing tiles are untouched.
   subroutine HYMAP3_activate_catchment(n)
@@ -4133,9 +4045,9 @@ contains
     HYMAP3_routing_struc(n)%nseqall=nl
   end subroutine HYMAP3_activate_catchment
 
-  !ag(22Nov2026) Move a first-dimension 1D routing field to its new owner.
+  ! Move a first-dimension 1D routing field to its new owner.
   ! Retains rank-concatenated LIS indexing only during this initialization.
-  !ag(22Nov2026) Same ownership permutation for integer river IDs.
+  ! Same ownership permutation for integer river IDs.
   subroutine HYMAP3_catchment_reorder_int1(n,var)
     use LIS_coreMod
     use LIS_logMod, only: LIS_logunit, LIS_endrun
@@ -4239,7 +4151,7 @@ contains
     call move_alloc(new,var)
   end subroutine HYMAP3_catchment_reorder3
 
-  !ag(22Nov2026) One-field forcing map, usable for evaporation/meteorology
+  ! One-field forcing map, usable for evaporation/meteorology
   ! and gridded runoff from LIS (same global cell index, no interpolation).
   subroutine HYMAP3_catchment_extract_grid(n,grid,vector)
     use LIS_coreMod
@@ -4266,7 +4178,7 @@ contains
     vector=output(1,:)
   end subroutine HYMAP3_catchment_extract_grid
 
-  !ag(22Nov2026) Reverse transfer to LIS original rectangles for history,
+  ! Reverse transfer to LIS original rectangles for history,
   ! two-way coupling, and any gridded output. Return a complete local grid.
   subroutine HYMAP3_catchment_restore_grid(n,vector,grid)
     use LIS_coreMod
@@ -4334,7 +4246,7 @@ contains
     HYMAP3_routing_struc(n)%catchment_baseflow(:,m)=vec(2,:)
   end subroutine HYMAP3_catchment_transfer_runoff
 
-  !ag(23Nov2026) Read a vector river graph and pre-assign the same
+  ! Read a vector river graph and pre-assign the same
   ! catchment ownership used by the validated gridded/catchment router.
   ! Preserve LIS rectangular forcing grids; only HyMAP routing is vector.
   subroutine HYMAP3_vector_prepare_native(n)
@@ -4398,7 +4310,7 @@ contains
          ng,LIS_npes,ncut
   end subroutine HYMAP3_vector_prepare_native
 
-  !ag(23Nov2026) Build sparse area-constrained forcing once; the target
+  ! Build sparse area-constrained forcing once; the target
   ! MUST be HYMAP_grid_area, NEVER cumulative HYMAP_drain_area.
   subroutine HYMAP3_vector_build_runoff_mapping(n)
     use LIS_coreMod
@@ -4413,7 +4325,7 @@ contains
     allocate(lis_area(nx*ny), &
          target(HYMAP3_routing_struc(n)%vector_global_count))
     radius=6371000.d0
-    !ag(23Nov2026) LIS uses gridDesc(n,1)=0 for latitude/longitude.
+    ! LIS uses gridDesc(n,1)=0 for latitude/longitude.
     ! Do not assume projected dx/dy are physical metres; a projected
     ! LIS grid will need actual per-cell areas before vector mapping.
     if(nint(LIS_rc%gridDesc(n,1))/=0)then
@@ -4464,7 +4376,7 @@ contains
          size(HYMAP3_routing_struc(n)%vector_area_transfer%recv_gid)
   end subroutine HYMAP3_vector_build_runoff_mapping
 
-  !ag(23Nov2026) Redistribute raw LIS runoff/baseflow via the existing
+  ! Redistribute raw LIS runoff/baseflow via the existing
   ! MPI edge transfer, then convert area-weighted volume to equivalent
   ! HYMAP runoff RATE. The model's grarea and physics remain unchanged.
   subroutine HYMAP3_vector_transfer_runoff(n,tmpr,tmpb,runoff,baseflow)
@@ -4598,7 +4510,7 @@ contains
     inquire(file=HYMAP3_routing_struc(n)%vecfile,exist=file_exists)
     if(file_exists) then
 
-       !ag(23Nov2026) The old reader returned the FIRST nlocal values
+       ! The old reader returned the FIRST nlocal values
        ! on every rank. That was incorrect for a partitioned vector domain.
        ! Read global variable and select permanent IDs for THIS owner.
        block
@@ -5072,7 +4984,7 @@ contains
   end subroutine HYMAP3_read_header_size
   !=============================================
   !=============================================
-  !ag(27Jul2025)
+
   subroutine HYMAP3_read_header_size1(yheader, isize, isize1)
 
     use LIS_logMod
@@ -5124,7 +5036,7 @@ contains
 
     inquire(file=yheader,exist=file_exists)
     if(file_exists) then
-      !get name of station files
+       !get name of station files
        write(LIS_logunit,*) &
             '[INFO] [read_outlet_list] get stations info: name and coordinates'
        write(LIS_logunit,*)'[INFO] [read_outlet_list] ',yheader,inst
@@ -5264,7 +5176,6 @@ contains
             '[INFO] [read_header] get stations info: name and coordinates'
        write(LIS_logunit,*)'[INFO] [read_header] ',yheader,inst
        open(ftn,file=trim(yheader), status='old')
-       !ag(27Jul2025)
        read(ftn,*)
        do ist=1,inst
           read(ftn,*,end=10)yqname(ist),ix,iy,outmin(ist),resoptype(ist)
@@ -5380,10 +5291,9 @@ contains
 
   end subroutine HYMAP3_read_time_series
   !=============================================
-  !ag(27Apr2020)
   ! ================================================
   !======================================================================
-  !ag (21Nov2026) Reservoir cold start: NEW ROUTINES ONLY; legacy code
+  ! Reservoir cold start: NEW ROUTINES ONLY; legacy code
   ! retained.
   ! Set Yassin reservoir cells to the water-surface elevation corresponding
   ! to their max_sto and extend that level upstream through connected cells.
@@ -5525,7 +5435,7 @@ contains
     deallocate(local_bed,targets,valid,levels)
   end subroutine HYMAP3_init_reservoir_coldstart
 
-  !ag (21Nov2026) Reservoir cold start: MPI-compatible global gather with
+  ! Reservoir cold start: MPI-compatible global gather with
   ! serial fallback.
   subroutine HYMAP3_coldstart_gather(n,local,global)
     use LIS_coreMod
@@ -5545,7 +5455,7 @@ contains
 #endif
   end subroutine HYMAP3_coldstart_gather
 
-  !ag (21Nov2026) Reservoir cold start: Invert an observed reservoir
+  ! Reservoir cold start: Invert an observed reservoir
   ! volume/elevation curve.
   ! Extrapolate linearly only outside its tabulated volume range, and warn.
   subroutine HYMAP3_coldstart_capacity_elevation(ncurve,volumes,heights, &
@@ -5587,7 +5497,7 @@ contains
     if(.not.valid)target=-huge(1.d0)
   end subroutine HYMAP3_coldstart_capacity_elevation
 
-  !ag (21Nov2026) Reservoir cold start: Reverse-network breadth-first search,
+  ! Reservoir cold start: Reverse-network breadth-first search,
   ! global IDs.
   ! Each reservoir is a barrier to backwater from a DIFFERENT dam. Walking
   ! stops where the upstream channel bed reaches the imposed water level.
@@ -5676,7 +5586,7 @@ contains
     integer        :: i,l,ix,iy,ix1,iy1
     integer        :: status
 
-    !ag(22Nov2026) Keep permanent river-ID order for integer globals.
+    ! Keep permanent river-ID order for integer globals.
     if(HYMAP3_routing_struc(n)%catchment_initialized)then
 #if (defined SPMD)
        call MPI_ALLGATHERV(var,size(var),MPI_INTEGER,tmpvar, &
@@ -5720,7 +5630,7 @@ contains
 
   end subroutine HYMAP3_gather_tiles_int
 ! ================================================================
-!ag (21Nov2026) Network MPI: New network-aware MPI communication layer.
+! Network MPI: New network-aware MPI communication layer.
 ! Retain the original HYMAP3_gather_tiles / HYMAP3_map_g2l below unchanged.
 ! Every cross-processor channel edge is determined ONCE at initialization.
 ! A global index and its owner/local index must be unambiguous.
@@ -5755,7 +5665,7 @@ contains
       plan%remote_down_slot=0
       plan%remote_up_slot=0
 
-      !ag(22Nov2026) Catchment elements are ordered by global river ID
+      ! Catchment elements are ordered by global river ID
       ! within each owner. The legacy LIS rectangles remain the default.
       if(HYMAP3_routing_struc(n)%catchment_active)then
          plan%owner=HYMAP3_routing_struc(n)%catchment_owner
@@ -5769,8 +5679,8 @@ contains
          enddo
          deallocate(proc_local)
       else
-      ! Rebuild the global-index-to-owner table once from LIS' existing
-      ! rank-order sequence. The full arrays are NOT gathered per timestep.
+         ! Rebuild the global-index-to-owner table once from LIS' existing
+         ! rank-order sequence. The full arrays are NOT gathered per timestep.
          do p=0,np-1
             do k=1,LIS_routing_gdeltas(n,p)
                idx=k+LIS_routing_goffsets(n,p)
@@ -5801,7 +5711,7 @@ contains
                if(p==rank)plan%local2gl(k)=gid
             enddo
          enddo
-      endif  !ag(22Nov2026) active catchment ownership / original rectangles
+      endif  ! active catchment ownership / original rectangles
       if(any(plan%owner<0).or.any(plan%local2gl<1))then
          write(LIS_logunit,*) &
               '[ERR] network MPI: incomplete LIS ownership mapping'
@@ -5837,7 +5747,7 @@ contains
       plan%nin=plan%in_off(np)
       allocate(plan%out_src_local(plan%nout))
       allocate(plan%in_src_global(plan%nin),plan%in_dst_local(plan%nin))
-      !ag (21Nov2026) Network MPI: O(Nriver+Ncross) plan construction.
+      ! Network MPI: O(Nriver+Ncross) plan construction.
       ! Traverse global sources once and append to each peer bucket;
       ! this produces the same global-source order on BOTH MPI ranks.
       allocate(cursor_out(0:np-1),cursor_in(0:np-1))
@@ -5922,7 +5832,7 @@ contains
     end associate
   end subroutine HYMAP3_network_build
 
-!ag (21Nov2026) Network MPI phase 2:
+! Network MPI phase 2:
 ! Build one deterministic, ownership-sorted list of operator grid cells.
 ! This uses global indices only at initialization, NEVER a timestep gather.
 ! It includes arbitrary bifurcation links (not only NEXT_GLB links),
@@ -6015,7 +5925,7 @@ contains
     end subroutine mark
   end subroutine HYMAP3_network_build_operator_map
 
-!ag (21Nov2026) Network MPI phase 2: Gather ONLY operator cells from the
+! Network MPI phase 2: Gather ONLY operator cells from the
 ! owning ranks to root 0. No full-grid gathers and no all-rank reductions.
 ! The 11 fields exactly preserve all inputs used by the legacy operators.
 ! Order: rivelv,rivdph,rivdph_pre,rivsto,fldsto,runoff,sfcelv,
@@ -6087,7 +5997,7 @@ contains
     end associate
   end subroutine HYMAP3_network_operator_gather
 
-!ag (21Nov2026) Network MPI phase 2: Root sends four *final* flow fields
+! Network MPI phase 2: Root sends four *final* flow fields
 ! back ONLY to the owners of affected cells. All optional operators run
 ! on root in the historical sequence, so common destinations, cascade
 ! reservoirs, and multiple bifurcations retain legacy ordering.
@@ -6099,7 +6009,7 @@ contains
     use LIS_logMod
     implicit none
     integer, intent(in) :: n
-    !ag (21Nov2026) Network MPI phase 2: These global arrays are
+    ! Network MPI phase 2: These global arrays are
     ! allocated ONLY on root. An ALLOCATABLE dummy permits the other
     ! ranks to pass their unallocated actual arrays safely.
     real, allocatable, intent(in) :: rivout_global(:),fldout_global(:)
@@ -6166,7 +6076,7 @@ contains
     end associate
   end subroutine HYMAP3_network_operator_scatter
 
-!ag (21Nov2026) Network MPI: Exchange downstream hydraulic state upstream.
+! Network MPI: Exchange downstream hydraulic state upstream.
 ! Each remote edge carries eight reals in the same order as the legacy
 ! downstream lookup. Nonblocking peer messages avoid ordering deadlocks.
   subroutine HYMAP3_network_exchange_downstates(n,rivelv,rivsto,rivdph, &
@@ -6238,7 +6148,7 @@ contains
     end associate
   end subroutine HYMAP3_network_exchange_downstates
 
-!ag (21Nov2026) Network MPI: Send upstream river and floodplain outflows
+! Network MPI: Send upstream river and floodplain outflows
 ! forward; reconstruct downstream inflow using ALL upstream tributaries.
 ! Importantly, these exchanges are limited to cross-processor river edges.
   subroutine HYMAP3_network_accumulate_inflows(n,rivout,fldout,rivinf,fldinf)
@@ -6326,7 +6236,7 @@ contains
     end associate
   end subroutine HYMAP3_network_accumulate_inflows
 
-!ag (21Nov2026) Urban network MPI:
+! Urban network MPI:
 ! Build the independent urban-drainage edge plan ONCE at initialization.
 ! The original urban global loop used NEXT_GLB>0 for every source,
 ! including outlet cells; reusing the river-only CSR would silently omit
@@ -6433,7 +6343,7 @@ contains
          endif
       enddo
       deallocate(adj_pos)
-      !ag (22Nov2026) MPI performance: As with the river network, cache the
+      ! MPI performance: As with the river network, cache the
       ! communicating ranks and workspaces once, in ascending rank order.
       allocate(plan%urban_out_peer(count(plan%urban_out_count>0)))
       allocate(plan%urban_in_peer(count(plan%urban_in_count>0)))
@@ -6457,7 +6367,7 @@ contains
     end associate
   end subroutine HYMAP3_network_build_urban
 
-!ag (21Nov2026) Urban network MPI:
+! Urban network MPI:
 ! Exchange ONLY the drainage outflow of source cells whose downstream
 ! destination is owned by another MPI rank. The old algorithm gathered
 ! every drainage outflow and broadcast full-domain drainage inflow.
@@ -6579,7 +6489,7 @@ contains
     integer        :: i,l,ix,iy,ix1,iy1
     integer        :: status
 
-    !ag(22Nov2026) Catchment-owned vectors are collected in owner order,
+    ! Catchment-owned vectors are collected in owner order,
     ! then restored to permanent global river IDs. LIS tile counts unchanged.
     if(HYMAP3_routing_struc(n)%catchment_initialized)then
 #if (defined SPMD)
@@ -6608,7 +6518,7 @@ contains
     ! An identity copy provides the serial equivalent of MPI_ALLGATHERV.
     tmpvar(1:LIS_rc%nroutinggrid(n))=var
 #endif
-  !rearrange them to be in correct order.
+    !rearrange them to be in correct order.
     do l=1,LIS_npes
        do i=1,LIS_routing_gdeltas(n,l-1)
           ix = HYMAP3_routing_struc(n)%seqx_glb(i+&
@@ -7188,7 +7098,7 @@ contains
 
   end subroutine HYMAP3_insert_candidate_topk
 
-  !ag(23Nov2026) Report processor load and actual upstream/downstream
+  ! Report processor load and actual upstream/downstream
   ! cross-rank river links for the existing rectangular LIS decomposition
   ! and, when available, for catchment decomposition. A cross-rank river
   ! edge is counted once, not once per MPI message or geometric neighbor.
@@ -7214,7 +7124,7 @@ contains
     np=LIS_npes
     ng=LIS_rc%glbnroutinggrid(n)
     if(HYMAP3_routing_struc(n)%vecflag==1)then
-       !ag(23Nov2026) No rectangular grid correspondence exists for an
+       ! No rectangular grid correspondence exists for an
        ! arbitrary 1D river graph. Count only actual catchment river cuts.
        ! The gridded diagnostic is preserved completely unchanged.
        allocate(cload(np),cout(np),cin(np),ccell(np),cflag(ng))
@@ -7347,7 +7257,7 @@ contains
        endif
     endif
     if(ierr/=0)then
-       !ag(23Nov2026) Optional diagnostics should not terminate a valid
+       ! Optional diagnostics should not terminate a valid
        ! simulation if the filesystem or NetCDF library rejects the file.
        write(LIS_logunit,*) &
             '[WARN] HYMAP3 decomposition NetCDF not written:',trim(outfile)

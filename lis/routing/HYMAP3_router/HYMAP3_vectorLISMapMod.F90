@@ -8,7 +8,7 @@
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 module HYMAP3_vectorLISMapMod
-  !ag(23Nov2026) Map an arbitrary 1D river network to LIS runoff grid cells.
+  ! Map an arbitrary 1D river network to LIS runoff grid cells.
   ! Input river positions are reach/catchment CENTROIDS. No assumption
   ! that a river element arose from a rectangular raster is made.
   ! The nearest LIS grid-cell CENTER is found on the sphere using a
@@ -116,7 +116,7 @@ contains
     enddo
   end subroutine HYMAP3_vector_nearest_LIS
 
-  !ag(23Nov2026) Convert LIS cell IDs from the nearest-neighbor map
+  ! Convert LIS cell IDs from the nearest-neighbor map
   ! into grid indices and LIS MPI ranks. Several vector elements may
   ! correctly map to one LIS cell: preserve each occurrence as a rate
   ! sample; never deduplicate the associated river-element IDs.
@@ -277,7 +277,7 @@ contains
     endif
   end subroutine search_tree
 
-  !ag(23Nov2026) K nearest vector centroids to every LIS cell.
+  ! K nearest vector centroids to every LIS cell.
   ! Reuse the 3D spherical KD tree of the original nearest-neighbor reader.
   ! Distances returned as squared unit-sphere chords, allowing exact sorting.
   ! Valid cells/vectors can be masked by the caller (e.g., positive target

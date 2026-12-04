@@ -107,7 +107,6 @@ subroutine HYMAP3_routing_run(n)
   real,   pointer       :: fldstotmp_lvec(:)
   real,   pointer       :: fldfrctmp_lvec(:)
   real                  :: fldfrctmp1_lvec(LIS_rc%ntiles(n))
-  !ag(27Apr2020)
   real,   allocatable   :: drsto_lvec(:)
   real,   allocatable   :: drout_lvec(:)
   integer               :: status
@@ -118,8 +117,9 @@ subroutine HYMAP3_routing_run(n)
   real,pointer       :: tmp(:),q2(:),uwind(:),vwind(:),swd(:),lwd(:)
   real,pointer       :: psurf(:)
   integer :: i
-!TBD:SVK - need to redo the code to work with ntiles rather than npatches.
-!
+
+  ! TODO need to redo the code to work with ntiles rather than npatches.
+
   external :: HYMAP3_model
   external :: HYMAP3_grid2tile
   external :: readrunoffdata
@@ -149,7 +149,6 @@ subroutine HYMAP3_routing_run(n)
      allocate(surfws_lvec(LIS_rc%nroutinggrid(n)*LIS_rc%nensem(n)))
      allocate(ewat_lvec(LIS_rc%nroutinggrid(n)*LIS_rc%nensem(n)))
      allocate(edif_lvec(LIS_rc%nroutinggrid(n)*LIS_rc%nensem(n)))
-     !ag(27Apr2020)
      allocate(drsto_lvec(LIS_rc%nroutinggrid(n)*LIS_rc%nensem(n)))
      allocate(drout_lvec(LIS_rc%nroutinggrid(n)*LIS_rc%nensem(n)))
 
@@ -205,9 +204,8 @@ subroutine HYMAP3_routing_run(n)
              LIS_rc%nensem(n)))
      endif
 
-     !ag (03May2017)
      !import evaporation from open water
-     !TBD: SVK - block that needs update for parallelism
+     !TODO block that needs update for parallelism
      if(HYMAP3_routing_struc(n)%evapflag.ne.0)then !"compute"
         call ESMF_StateGet(LIS_runoff_state(n),"Total Evapotranspiration",&
              evapotranspiration_field, rc=status)
@@ -355,7 +353,7 @@ subroutine HYMAP3_routing_run(n)
 
            call LIS_tile2grid(n,m,tmpr,surface_runoff_t)
            call LIS_tile2grid(n,m,tmpb,baseflow_t)
-           !ag(22Nov2026) Route LIS forcing to catchment-owned vectors.
+           ! Route LIS forcing to catchment-owned vectors.
            ! Preview diagnostics are needed only while routing is rectangular.
            if(.not.HYMAP3_routing_struc(n)%catchment_active) &
                 call HYMAP3_catchment_transfer_runoff(n,m,tmpr,tmpb)
@@ -376,7 +374,7 @@ subroutine HYMAP3_routing_run(n)
                 HYMAP3_routing_struc(n)%seqy,tmpb,baseflow)
            endif
 
-         !bias correct runoff fields
+           !bias correct runoff fields
            if(HYMAP3_routing_struc(n)%rbiasflag>0)then
               where(HYMAP3_routing_struc(n)%rbias_ratio/= &
                    HYMAP3_routing_struc(n)%imis.and.&
@@ -402,7 +400,6 @@ subroutine HYMAP3_routing_run(n)
                 HYMAP3_routing_struc(n)%flowmap,&
                 HYMAP3_routing_struc(n)%linresflag,&
                 HYMAP3_routing_struc(n)%evapflag,&
-                !ag (19Jan2016)
                 HYMAP3_routing_struc(n)%rivout_pre(:,m),&
                 HYMAP3_routing_struc(n)%rivdph_pre(:,m),&
                 HYMAP3_routing_struc(n)%fldout_pre(:,m),&
@@ -457,7 +454,6 @@ subroutine HYMAP3_routing_run(n)
                 HYMAP3_routing_struc(n)%bsfdwi(:,m),&
                 HYMAP3_routing_struc(n)%surfws(:,m),&
                 HYMAP3_routing_struc(n)%dtaout(:,m),&
-                !ag (27Apr2020)
                 !urban drainage variables/parameters
                 HYMAP3_routing_struc(n)%flowtype,&
                 HYMAP3_routing_struc(n)%drvel,&
@@ -470,7 +466,6 @@ subroutine HYMAP3_routing_run(n)
                 HYMAP3_routing_struc(n)%drstomax,&
                 HYMAP3_routing_struc(n)%drout(:,m),&
                 HYMAP3_routing_struc(n)%drsto(:,m),&
-                !ag(25Feb2023)
                 !levee parameter
                 HYMAP3_routing_struc(n)%levhgt,&
                 HYMAP3_routing_struc(n)%levstomax,&
@@ -542,7 +537,6 @@ subroutine HYMAP3_routing_run(n)
            call HYMAP3_grid2tile_dispatch(n,m, &
                 HYMAP3_routing_struc(n)%edif(:,m),&
                 edif_lvec)
-           !ag(27Apr2020)
            if(HYMAP3_routing_struc(n)%flowtype==4)then
               call HYMAP3_grid2tile_dispatch(n,m, &
                    HYMAP3_routing_struc(n)%drsto(:,m),&
@@ -658,7 +652,6 @@ subroutine HYMAP3_routing_run(n)
              HYMAP3_routing_struc(n)%flowmap,&
              HYMAP3_routing_struc(n)%linresflag,&
              HYMAP3_routing_struc(n)%evapflag,&
-             !ag (19Jan2016)
              HYMAP3_routing_struc(n)%rivout_pre(:,1),&
              HYMAP3_routing_struc(n)%rivdph_pre(:,1),&
              HYMAP3_routing_struc(n)%fldout_pre(:,1),&
@@ -713,7 +706,6 @@ subroutine HYMAP3_routing_run(n)
              HYMAP3_routing_struc(n)%bsfdwi(:,1),&
              HYMAP3_routing_struc(n)%surfws(:,1),&
              HYMAP3_routing_struc(n)%dtaout(:,1),&
-             !ag (27Apr2020)
              !urban drainage variables/parameters
              HYMAP3_routing_struc(n)%flowtype,&
              HYMAP3_routing_struc(n)%drvel,&
@@ -726,7 +718,6 @@ subroutine HYMAP3_routing_run(n)
              HYMAP3_routing_struc(n)%drstomax,&
              HYMAP3_routing_struc(n)%drout,&
              HYMAP3_routing_struc(n)%drsto,&
-             !ag(25Feb2023)
              !levee parameter
              HYMAP3_routing_struc(n)%levhgt,&
              HYMAP3_routing_struc(n)%levstomax,&
@@ -799,7 +790,6 @@ subroutine HYMAP3_routing_run(n)
         call HYMAP3_grid2tile_dispatch(n,1, &
              HYMAP3_routing_struc(n)%edif(:,1),&
              edif_lvec)
-        !ag(27Apr2020)
         if(HYMAP3_routing_struc(n)%flowtype==4)then
            call HYMAP3_grid2tile_dispatch(n,1, &
                 HYMAP3_routing_struc(n)%drsto(:,1),&
@@ -808,7 +798,6 @@ subroutine HYMAP3_routing_run(n)
                 HYMAP3_routing_struc(n)%drout(:,1),&
                 drout_lvec)
         endif
-        !ag (12Sep2019)
         if (HYMAP3_routing_struc(n)%enable2waycpl==1) then
            allocate(tmp_nensem(LIS_rc%lnc(n),LIS_rc%lnr(n),1))
            ! River Storage
@@ -980,7 +969,6 @@ subroutine HYMAP3_routing_run(n)
      deallocate(surfws_lvec)
      deallocate(ewat_lvec)
      deallocate(edif_lvec)
-     !ag(27Apr2020)
      deallocate(drsto_lvec)
      deallocate(drout_lvec)
      deallocate(surface_runoff)
@@ -989,7 +977,6 @@ subroutine HYMAP3_routing_run(n)
      deallocate(tmpb)
      deallocate(rnfsto_mm)
      deallocate(bsfsto_mm)
-     !ag (22Sep2016)
      if(HYMAP3_routing_struc(n)%evapflag.ne.0)then
         deallocate(tmp_tmp)
         deallocate(tmp_q2)
@@ -1052,7 +1039,7 @@ subroutine HYMAP3_grid2tile(n,m,tvar,tvar_ens)
 
 end subroutine HYMAP3_grid2tile
 
-!ag(22Nov2026) The original grid->vector is preserved for LIS rectangles.
+! The original grid->vector is preserved for LIS rectangles.
 ! Catchment ownership uses the same precomputed global-ID map as routing MPI.
 subroutine HYMAP3_grid2vector_dispatch(n,nx,ny,nz,nseq,imis,seqx,seqy,grid, &
      vector)
@@ -1070,7 +1057,7 @@ subroutine HYMAP3_grid2vector_dispatch(n,nx,ny,nz,nseq,imis,seqx,seqy,grid, &
   endif
 end subroutine HYMAP3_grid2vector_dispatch
 
-!ag(22Nov2026) Model output returns to LIS' ORIGINAL rectangular routing
+! Model output returns to LIS' ORIGINAL rectangular routing
 ! sequence. This retains LIS history tile shape and global grid numbering.
 subroutine HYMAP3_grid2tile_dispatch(n,m,tvar,tvar_ens)
   use HYMAP3_routingMod
@@ -1085,7 +1072,7 @@ subroutine HYMAP3_grid2tile_dispatch(n,m,tvar,tvar_ens)
   external :: HYMAP3_grid2tile
 
   if(HYMAP3_routing_struc(n)%vecflag==1)then
-     !ag(23Nov2026) Vector routing output is already in tile order.
+     ! Vector routing output is already in tile order.
      ! Bypass grid reconstruction; permanent global ID is recovered
      ! only when the 1D NetCDF history is written.
      call HYMAP3_grid2tile(n,m,tvar,tvar_ens)
@@ -1103,7 +1090,7 @@ subroutine HYMAP3_grid2tile_dispatch(n,m,tvar,tvar_ens)
   endif
 end subroutine HYMAP3_grid2tile_dispatch
 
-!ag(22Nov2026) Preserve the existing vector-to-grid conversion for
+! Preserve the existing vector-to-grid conversion for
 ! rectangular routing, but reverse-transfer catchment states to LIS cells.
 subroutine HYMAP3_vector2grid_dispatch(n,nx,ny,nz,nseq,imis,seqx,seqy,grid, &
      vector)

@@ -8,7 +8,7 @@
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 module HYMAP3_vectorAreaMapMod
-  !ag(23Nov2026) Sparse, area-constrained LIS runoff redistribution to
+  ! Sparse, area-constrained LIS runoff redistribution to
   ! arbitrary HyMAP vector reaches. This is an APPROXIMATE spatial
   ! allocation based on proximity: it does NOT delineate true catchments.
   ! Each LIS cell can supply several reaches, but the SUM of the areas
@@ -41,7 +41,7 @@ module HYMAP3_vectorAreaMapMod
 contains
   subroutine HYMAP3_vector_local_drainage_area(uparea,next,localarea,ierr, &
        message)
-    !ag(23Nov2026) For a tree-like, single-downstream river graph, subtract
+    ! For a tree-like, single-downstream river graph, subtract
     ! immediate upstream cumulative areas from the downstream cumulative
     ! area. The subtraction must NEVER be applied to cyclic/double-counted
     ! upstream basins or multi-downstream distributaries without review.
@@ -231,7 +231,7 @@ contains
        map%max_link_distance_km=max(map%max_link_distance_km,arc)
     enddo
 
-    !ag(23Nov2026) A sparse local-neighbor graph can leave area unmet
+    ! A sparse local-neighbor graph can leave area unmet
     ! even when enough LIS area exists elsewhere. Use remaining LIS-cell
     ! capacity to fill the unresolved reach areas; this step may select
     ! more distant cells, so retain and report the MAX distance used.
@@ -396,7 +396,7 @@ contains
 
   subroutine HYMAP3_vector_weighted_local_rates(map,owner,rank,edge_rates, &
        mean_rate,flow_m3s,ierr,message)
-    !ag(23Nov2026) edge_rates contains only the mapped edges owned
+    ! edge_rates contains only the mapped edges owned
     ! by the local HyMAP rank in GLOBAL EDGE ORDER, as returned by the
     ! existing HYMAP3_catchment_unpack_vector. Rates are mm/s.
     ! In existing HYMAP3_model_core, flow [m3/s] = rate [mm/s]*grarea/1000.
@@ -475,7 +475,7 @@ contains
 
   subroutine HYMAP3_vector_model_runoff_rate(map,owner,rank,edge_rates, &
        model_grarea_m2,equivalent_rate,flow_m3s,ierr,message)
-    !ag(23Nov2026) Do NOT replace HYMAP3's grarea with local catchment area:
+    ! Do NOT replace HYMAP3's grarea with local catchment area:
     ! grarea is also used in floodplain geometry, evaporation and storage
     ! calculations. Instead supply an equivalent runoff rate [mm/s]:
     !   rate_model = (sum_j rate_LIS(j)*area_ij) / grarea_HYMAP(i)

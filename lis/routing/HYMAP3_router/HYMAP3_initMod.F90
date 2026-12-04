@@ -157,7 +157,7 @@ contains
        enddo
     enddo
 
-    !ag(25Nov2026) A positive downstream x-coordinate does not ensure
+    ! A positive downstream x-coordinate does not ensure
     ! that the downstream cell belongs to the active routing mask.
     ! Use the same global river sequence as HYMAP3_get_sindex.  An edge
     ! leaving that sequence is a terminal domain boundary, not an MPI edge.
@@ -207,7 +207,7 @@ contains
     i=0
     nboundary=0
 
-    !ag(22Nov2026) Outlets have no downstream cell. Explicitly initialize
+    ! Outlets have no downstream cell. Explicitly initialize
     ! the entire array before the grid-to-vector sequence is constructed;
     ! catchment partitioning must never inspect undefined outlet indices.
     next=0
@@ -227,7 +227,7 @@ contains
           endif
        enddo
     enddo
-    !ag(25Nov2026) Normalize downstream pointers against the actual
+    ! Normalize downstream pointers against the actual
     ! routing domain.  The legacy code determined outlets from nextx>0
     ! alone, so a channel draining outside mask could retain outlet=0
     ! and next=-9999.  That was unsafe and is rejected by network MPI.
@@ -330,7 +330,6 @@ contains
           hgtpre=fldhgt(iseq,i)
        enddo
 
-       !ag(22May2024)
        stopre=0.
        hgtpre=0.
        wthinc=(areamat(iseq)-rivare(iseq))/rivlen(iseq)/nz

@@ -195,7 +195,6 @@ contains
 
     real                 ::  rrivrof,rfldrof
 
-    !ag (24Mar2022)
     !Fix negative fldsto
     if(runoff<0.)then
        rfldrof=max(-fldsto,runoff*fldfrc*dt)
@@ -209,7 +208,6 @@ contains
 
   end subroutine HYMAP3_calc_runoff
   ! ================================================
-  !ag (2Mar2020)
   ! ================================================
   subroutine HYMAP3_calc_fldstg(nz, grarea, rivlen, rivwth,       &
                          rivstomax, fldstomax, fldhgt,            &
@@ -277,9 +275,9 @@ contains
        fldfrc=min(max((rivare/grarea)+real(i-1)/real(nz)+ &
             (1./real(nz))*(rstoall-v1)/(v2-v1),0.),1.)
 1      continue
-       !ag(23Feb2023) adapt line below to account for levees
+       ! adapt line below to account for levees
        rivsto=rivstomax+rivlen*rivwth*max(0.,flddph-levhgt)
-       !ag(27Apr2020) for cases where there's no river (e.g., urban areas)
+       ! for cases where there's no river (e.g., urban areas)
        if(rivwth>0.and.rivlen>0)then
           rivdph=rivsto/rivlen/rivwth
        else
@@ -471,9 +469,7 @@ contains
        rivdph_pre=rivdph
 
     elseif(outlet==1)then
-       !ag (20Feb2020)
        avgslp=min(max((sfcelv-sfcelv_down)/nxtdst,-1.e-2),1.e-2)
-       !ag(7Apr2021)
        dflw=max(0.,max(sfcelv,sfcelv_down)-rivelv)
        darea=rivwth*dflw
        dflw_pre=max(0.,max(sfcelv_pre,sfcelv_pre_down)-rivelv)
@@ -844,7 +840,6 @@ contains
     day=sum(nmday(1:mo-1))+da-1; if(mod(yr,4)==0.and.mo>2)day=day+1
     nyday=sum(nmday); if(mod(yr,4)==0)nyday=nyday+1
 
-    !ag - 21Sep2017
     time=real(yr)+(real(day)+(real(hr)+ &
          (real(mn)+(real(ss)+dt1)/60.)/60.)/24.)/real(nyday)
 
@@ -1012,7 +1007,6 @@ contains
 
   end subroutine HYMAP3_merge_river_floodplain
   !=============================================
-  !ag (22May2024)
   ! ================================================
   subroutine HYMAP3_calc_fldstg_lev(nz, grarea, rivlen, rivwth, &
        rivstomax,                                               &
@@ -1169,7 +1163,7 @@ contains
                real(i-1)/real(nz)+(1./real(nz))*(rstoall-v1)/(v2-v1),0.),1.)
 2         continue
           rivsto=rivstomax+rivlen*rivwth*max(0.,flddph)
-          !ag(27Apr2020) for cases where there's no river (e.g., urban areas)
+          ! for cases where there's no river (e.g., urban areas)
           if(rivwth>0.and.rivlen>0)then
              rivdph=rivsto/rivlen/rivwth
           else
@@ -1209,7 +1203,7 @@ contains
                real(i-1)/real(nz)+(1./real(nz))*(rstoall-v1)/(v2-v1),0.),1.)
 3         continue
           rivsto=rivstomax+rivlen*rivwth*max(0.,flddph)
-          !ag(27Apr2020) for cases where there's no river (e.g., urban areas)
+          ! for cases where there's no river (e.g., urban areas)
           if(rivwth>0.and.rivlen>0)then
              rivdph=rivsto/rivlen/rivwth
           else

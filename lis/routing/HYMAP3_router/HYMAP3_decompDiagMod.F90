@@ -13,7 +13,7 @@ module HYMAP3_decompDiagMod
   public :: HYMAP3_decomp_count,HYMAP3_decomp_write_nc
 contains
 
-  !ag(23Nov2026) Count hydrologically connected interprocessor river links.
+  ! Count hydrologically connected interprocessor river links.
   ! Each upstream -> downstream pair is ONE link, independent of direction
   ! or number of MPI messages exchanged for the routing physics.
   ! Flag per river element: 0 = local only, 1 = remote downstream,
@@ -76,11 +76,11 @@ contains
     endif
   end subroutine HYMAP3_decomp_count
 
-  !ag(23Nov2026) One initialization-only, optional spatial NetCDF diagnostic.
+  ! One initialization-only, optional spatial NetCDF diagnostic.
   ! Outputs two integer grid variables, NOT routing prognostic variables.
   ! Neither processor attribution nor model physics is altered.
   subroutine HYMAP3_decomp_write_nc(file,sindex,owner,flag,ierr,lon,lat,errmsg)
-    !ag(23Nov2026) NetCDF is required by LIS output on Discover.
+    ! NetCDF is required by LIS output on Discover.
     ! Do not hide this writer behind USE_NETCDF3/4: in the reported
     ! LIS build neither symbol was defined, causing ierr=3 at runtime.
     use netcdf
@@ -89,7 +89,7 @@ contains
     integer, intent(in) :: sindex(:,:),owner(:),flag(:)
     integer, intent(out) :: ierr
     real, optional, intent(in) :: lon(:),lat(:)
-    !ag(23Nov2026) Return the NetCDF operation and its actual error string.
+    ! Return the NetCDF operation and its actual error string.
     ! Diagnostic output must not abort otherwise valid routing simulations.
     character(*), optional, intent(out) :: errmsg
     integer, allocatable :: processor_grid(:,:),link_grid(:,:)

@@ -8,7 +8,7 @@
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 module HYMAP3_vectorInitMapMod
-  !ag(23Nov2026) Thin LIS adapter for the vector-centroid runoff lookup.
+  ! Thin LIS adapter for the vector-centroid runoff lookup.
   ! Inputs are GLOBAL vector centroids and GLOBAL catchment MPI owners.
   ! Builds an existing HYMAP3_catchment_transfer_dec so no new forcing
   ! exchange protocol is needed. This helper does NOT activate native
@@ -72,7 +72,7 @@ contains
          LIS_localPet,plan,ierr,message)
   end subroutine HYMAP3_vector_init_lis_map
 
-  !ag(23Nov2026) Optional multi-LIS-cell, area-constrained vector mapping.
+  ! Optional multi-LIS-cell, area-constrained vector mapping.
   ! Both the vector area_map and existing MPI transfer plan use a global
   ! EDGE identifier (one reach may have several edges/LIS grid cells).
   ! The transfer planner runs ONCE; each timestep HYMAP3_catchment_forward

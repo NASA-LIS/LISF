@@ -93,7 +93,7 @@ subroutine HYMAP3_routing_output(n)
 !-----------------------------------------------------------------------
               ! Grib expects soil layers to be in cm.
               ! lyrthk = (/100.0,300.0,600.0,1000.0/) mm.
-              !ag(23Nov2026) 1D native history retains LIS metadata/statistics.
+              ! 1D native history retains LIS metadata/statistics.
               if(HYMAP3_routing_struc(n)%vecflag==1)then
                  call HYMAP3_vector_write_history(n,filename)
               else

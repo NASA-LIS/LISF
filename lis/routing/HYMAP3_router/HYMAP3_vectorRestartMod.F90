@@ -8,13 +8,13 @@
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 module HYMAP3_vectorRestartMod
-  !ag(23Nov2026) Native vector restarts use existing HyMAP3 1D state I/O,
+  ! Native vector restarts use existing HyMAP3 1D state I/O,
   ! indexed by permanent compact river IDs. Add immutable domain metadata
   ! to detect accidental restart files from another vector network.
   use HYMAP3_routingMod, only: HYMAP3_routing_struc
   use LIS_coreMod
   use LIS_logMod
-  !ag(23Nov2026) Native vector I/O uses LIS NetCDF-Fortran directly.
+  ! Native vector I/O uses LIS NetCDF-Fortran directly.
   ! Do not gate this module on USE_NETCDF3/4: Discover may not
   ! define those macros when compiling newly added source files.
   use netcdf
@@ -105,7 +105,7 @@ contains
             '[ERR] Native vector restart cell areas differ from domain'
        call LIS_endrun()
     endif
-    !ag(23Nov2026) An altered reach centroid changes its contributing
+    ! An altered reach centroid changes its contributing
     ! LIS runoff even if connectivity and local cell area are unchanged.
     call check(nf90_inq_varid(ncid,'lon',vid),'lookup restart longitude')
     call check(nf90_get_var(ncid,vid,coords),'read restart longitude')

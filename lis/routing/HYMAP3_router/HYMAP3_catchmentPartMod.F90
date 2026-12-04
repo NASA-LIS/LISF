@@ -14,7 +14,6 @@ module HYMAP3_catchmentPartMod
 
 contains
 
-  !ag(22Nov2026)
   ! Partition an existing 1D HyMAP river network, independently of its
   ! original 2D grid. A link next(i)>0 flows from i to next(i).
   ! next(i)=0, -9 or -9999 denotes an outlet; there may be many outlets.

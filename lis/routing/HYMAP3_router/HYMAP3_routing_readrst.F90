@@ -106,7 +106,7 @@ subroutine HYMAP3_routing_readrst
         call LIS_verify(status, "Error opening file "//&
              trim(HYMAP3_routing_struc(n)%rstfile))
 #endif
-        !ag(23Nov2026) Native vector restarts must match permanent IDs,
+        ! Native vector restarts must match permanent IDs,
         ! connectivity and local HYMAP_grid_area before loading any state.
         call HYMAP3_vector_verify_restart(n,ftn)
         if(HYMAP3_routing_struc(n)%useens.eq.0) then
@@ -122,7 +122,6 @@ subroutine HYMAP3_routing_readrst
            call HYMAP3_readvar_restart(ftn,n,&
                 HYMAP3_routing_struc(n)%bsfsto,&
                 "BSFSTO")
-           !ag(13Jan2021)
            !write out variables below if flowtype is not kinematic wave
            if(HYMAP3_routing_struc(n)%flowtype/=1)then
               call HYMAP3_readvar_restart(ftn,n,&
@@ -138,7 +137,6 @@ subroutine HYMAP3_routing_readrst
                    HYMAP3_routing_struc(n)%flddph_pre,&
                    "FLDDPH_PRE")
            endif
-           !ag (27Apr2020)
            !urban drainage storage
            if(HYMAP3_routing_struc(n)%flowtype==4)then
               call HYMAP3_readvar_restart(ftn,n,&
@@ -148,7 +146,6 @@ subroutine HYMAP3_routing_readrst
                    HYMAP3_routing_struc(n)%drout,&
                    "DROUT")
            endif
-           !ag(8Sep2022)
            !bifurcation outflow previous time step
            if(HYMAP3_routing_struc(n)%bifflag==1)then
               call HYMAP3_readbif_restart(ftn,n,&
@@ -168,7 +165,6 @@ subroutine HYMAP3_routing_readrst
            call HYMAP3_readvar_restart_ens(ftn,n,&
                 HYMAP3_routing_struc(n)%bsfsto,&
                 "BSFSTO")
-           !ag(13Jan2021)
            !write out variables below if flowtype is not kinematic wave
            if(HYMAP3_routing_struc(n)%flowtype/=1)then
               call HYMAP3_readvar_restart_ens(ftn,n,&
@@ -184,7 +180,6 @@ subroutine HYMAP3_routing_readrst
                    HYMAP3_routing_struc(n)%flddph_pre,&
                    "FLDDPH_PRE")
            endif
-           !ag (27Apr2020)
            !urban drainage storage
            if(HYMAP3_routing_struc(n)%flowtype==4)then
               call HYMAP3_readvar_restart_ens(ftn,n,&
@@ -194,7 +189,6 @@ subroutine HYMAP3_routing_readrst
                    HYMAP3_routing_struc(n)%drout,&
                    "DROUT")
            endif
-           !ag(8Sep2022)
            !bifurcation outflow previous time step
            if(HYMAP3_routing_struc(n)%bifflag==1)then
               call HYMAP3_readbif_restart_ens(ftn,n,&
@@ -266,7 +260,7 @@ subroutine HYMAP3_readvar_restart(ftn, n, var, varname)
 
   do i=1,HYMAP3_routing_struc(n)%nseqall
      if(HYMAP3_routing_struc(n)%catchment_active)then
-        !ag(22Nov2026) Restart uses permanent global river ID.
+        ! Restart uses permanent global river ID.
         var(i)=gtmp(HYMAP3_routing_struc(n)%network%local2gl(i))
      else
         ix = HYMAP3_routing_struc(n)%seqx(i)
@@ -333,7 +327,7 @@ subroutine HYMAP3_readvar_restart_ens(ftn, n, var, varname)
   do i=1,HYMAP3_routing_struc(n)%nseqall
      do m=1,LIS_rc%nensem(n)
         if(HYMAP3_routing_struc(n)%catchment_active)then
-           !ag(22Nov2026) Maintain global river-index restart ordering.
+           ! Maintain global river-index restart ordering.
            var(i,m)=gtmp(m + &
                 (HYMAP3_routing_struc(n)%network%local2gl(i)-1)* &
                 LIS_rc%nensem(n))
