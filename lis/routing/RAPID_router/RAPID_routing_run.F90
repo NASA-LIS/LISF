@@ -115,6 +115,11 @@ subroutine RAPID_routing_run(n)
                                RAPID_routing_struc(n)%nmlfile,qout_filename,                                                         &
                                LIS_rc%gnc(n),LIS_rc%gnr(n),surface_runoff,baseflow,RAPID_routing_struc(n)%initCheck,                 &
                                RAPID_routing_struc(n)%dt,RAPID_routing_struc(n)%routingInterval,0)
+#else
+        write(LIS_logunit,*) '[ERR] RAPID called w/o PETSc support!'
+        write(LIS_logunit,*) '[ERR] Reconfigure and recompile with'
+        write(LIS_logunit,*) '[ERR]     the PETSc library enabled.'
+        call LIS_endrun()
 #endif
      else                    !mpi
         allocate(runoff1_t(LIS_rc%ntiles(n)))
@@ -278,6 +283,11 @@ subroutine RAPID_routing_run(n)
                                   RAPID_routing_struc(n)%nmlfile,qout_filename,                                                         &
                                   LIS_rc%gnc(n),LIS_rc%gnr(n),surface_runoff,baseflow,RAPID_routing_struc(n)%initCheck,                 &
                                   RAPID_routing_struc(n)%dt,RAPID_routing_struc(n)%routingInterval,0)
+#else
+        write(LIS_logunit,*) '[ERR] RAPID called w/o PETSc support!'
+        write(LIS_logunit,*) '[ERR] Reconfigure and recompile with'
+        write(LIS_logunit,*) '[ERR]     the PETSc library enabled.'
+        call LIS_endrun()
 #endif
 
         else if (RAPID_routing_struc(n)%useens==2) then ! ensemble mode
@@ -329,6 +339,11 @@ subroutine RAPID_routing_run(n)
                                      RAPID_routing_struc(n)%nmlfile,qout_filename,                                                         &
                                      LIS_rc%gnc(n),LIS_rc%gnr(n),surface_runoff,baseflow,RAPID_routing_struc(n)%initCheck,                 &
                                      RAPID_routing_struc(n)%dt,RAPID_routing_struc(n)%routingInterval,m)
+#else
+        write(LIS_logunit,*) '[ERR] RAPID called w/o PETSc support!'
+        write(LIS_logunit,*) '[ERR] Reconfigure and recompile with'
+        write(LIS_logunit,*) '[ERR]     the PETSc library enabled.'
+        call LIS_endrun()
 #endif
            enddo !do m=1,LIS_rc%nensem(n)
           

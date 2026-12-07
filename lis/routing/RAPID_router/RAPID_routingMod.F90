@@ -9,6 +9,7 @@
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 
 module RAPID_routingMod
+#include "LIS_misc.h"
 !BOP
 ! 
 ! !MODULE: RAPID_routingMod
@@ -158,7 +159,14 @@ contains
        call LIS_parseTimeString(time,RAPID_routing_struc(n)%routingInterval)
     enddo
     
+#ifdef PETSc
     write(LIS_logunit,*) '[INFO] Initializing the RAPID routing scheme....'
+#else
+    write(LIS_logunit,*) '[ERR] RAPID called w/o PETSc support!'
+    write(LIS_logunit,*) '[ERR] Reconfigure and recompile with'
+    write(LIS_logunit,*) '[ERR]     the PETSc library enabled.'
+    call LIS_endrun()
+#endif
 
     do n=1, LIS_rc%nnest
        RAPID_routing_struc(n)%initCheck = .true.
