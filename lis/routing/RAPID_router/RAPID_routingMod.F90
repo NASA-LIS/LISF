@@ -109,16 +109,15 @@ contains
     use LIS_routingMod    
         
     integer              :: n 
-    integer              :: ftn 
     integer              :: status
-    integer              :: i,j,k
     type(ESMF_ArraySpec) :: realarrspec
     type(ESMF_Field)     :: sf_runoff_field
     type(ESMF_Field)     :: baseflow_field
-    type(ESMF_Field)     :: sf_runoff_count_field
     real, pointer        :: sfrunoff(:)
     real, pointer        :: baseflow(:)
     character*10         :: time
+
+    external :: RAPID_check_domain_size
 
     allocate(RAPID_routing_struc(LIS_rc%nnest))
  

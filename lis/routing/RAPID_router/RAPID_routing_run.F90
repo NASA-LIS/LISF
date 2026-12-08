@@ -58,11 +58,15 @@ subroutine RAPID_routing_run(n)
   real,   allocatable   :: gvar1(:,:), gvar2(:,:)
   real,   allocatable   :: gtmp1(:), gtmp2(:)      !temporary memory for mpi_gather
   real,   allocatable   :: gtmp1_ens(:,:), gtmp2_ens(:,:)
-  integer               :: count1 ,c,r,ntiles,t,gid,stid,tid,l,i,m
+  integer               :: count1 ,c,r,ntiles,t,gid,stid,l,i,m
 
   real,   allocatable   :: meanv1(:), meanv2(:)
   real,   allocatable   :: var1(:), var2(:)
   real,   allocatable   :: var1_ens(:,:), var2_ens(:,:)
+
+#ifdef PETSc
+  external :: RAPID_model_main
+#endif
 ! _______________________________________________
 
   alarmCheck = LIS_isAlarmRinging(LIS_rc, "RAPID router model alarm")
