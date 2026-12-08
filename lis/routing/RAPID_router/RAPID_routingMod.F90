@@ -9,28 +9,30 @@
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
 
 module RAPID_routingMod
+#include "LIS_misc.h"
 !BOP
-! 
+!
 ! !MODULE: RAPID_routingMod
-! 
-! !DESCRIPTION: 
+!
+! !DESCRIPTION:
 !  This module provides the definition of data structures used to control
 !  the operation of the RAPID routing scheme. It also provides the entry
-!  method for the initialization of RAPID routing variables. 
-! 
-!  Reference: 
+!  method for the initialization of RAPID routing variables.
 !
-! !REVISION HISTORY: 
-! 17 Mar 2021: Yeosang Yoon: Initial implementation in LIS based on the 
-!                            RAPID offline routing code. 
-! 25 Oct 2022: Yeosang Yoon: Support to run with LSM ensemble mean runoff variables
+!  Reference:
+!
+! !REVISION HISTORY:
+! 17 Mar 2021: Yeosang Yoon: Initial implementation in LIS based on the
+!                            RAPID offline routing code.
+! 25 Oct 2022: Yeosang Yoon: Support to run with LSM ensemble mean runoff
+!                            variables
 ! 13 Jan 2023: Yeosang Yoon: Support to run with ensemble mode
-! 
-! !USES: 
+!
+! !USES:
   use ESMF
   use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   implicit none
-  
+
   PRIVATE
 !-----------------------------------------------------------------------------
 ! !PUBLIC MEMBER FUNCTIONS:
@@ -39,18 +41,18 @@ module RAPID_routingMod
 !-----------------------------------------------------------------------------
 ! !PUBLIC TYPES:
 !-----------------------------------------------------------------------------
-  
+
   public :: RAPID_routing_struc
-  
+
   type, public :: RAPID_routing_dec
-     
+
      real             :: dt
      integer          :: imis                   !! real undefined value
 
      character(len=LIS_CONST_PATH_LEN) :: rstfile
      integer          :: numout
      integer          :: fileopen
-     real             :: outInterval 
+     real             :: outInterval
      real             :: rstInterval
      real             :: routingInterval
      character*20     :: startmode
@@ -65,69 +67,69 @@ module RAPID_routingMod
      logical          :: buq          ! uncertainty quantif.
 
      integer          :: run_opt      ! run option
-     integer          :: routing_opt  ! routing option        
+     integer          :: routing_opt  ! routing option
      integer          :: phi_opt      ! phi option
-     character(len=LIS_CONST_PATH_LEN) :: connectfile  ! river connectivity file
+     character(len=LIS_CONST_PATH_LEN) :: connectfile ! river connectivity file
      integer          :: max_reach    ! max number of upstream reaches
      character(len=LIS_CONST_PATH_LEN) :: weightfile   ! river weight table
      character(len=LIS_CONST_PATH_LEN) :: basinIDfile  ! river basin ID file
-     character(len=LIS_CONST_PATH_LEN) :: kfile        ! Muskingum parameter k file
-     character(len=LIS_CONST_PATH_LEN) :: xfile        ! Muskingum parameter x file
+     character(len=LIS_CONST_PATH_LEN) :: kfile    ! Muskingum parameter k file
+     character(len=LIS_CONST_PATH_LEN) :: xfile    ! Muskingum parameter x file
 
      character(len=LIS_CONST_PATH_LEN) :: nmlfile
- 
-     integer          :: n_riv_tot    ! number of river connectivity 
-     integer          :: n_riv_bas    ! number of river basins  
+
+     integer          :: n_riv_tot    ! number of river connectivity
+     integer          :: n_riv_bas    ! number of river basins
      integer          :: n_wei_table  ! number of reach in weight table file
-  
+
      logical             :: initCheck     ! for rapid_init
 
      integer,allocatable :: riv_bas_id(:) ! for rapid output
      real,allocatable    :: riv_tot_lon(:)
      real,allocatable    :: riv_tot_lat(:)
 
-     real,allocatable    :: Qout(:)        ! instantaneous flow 
-     real,allocatable    :: Qout_ens(:,:)  ! river outflow [m3/s], for ensemble mode
+     real,allocatable    :: Qout(:)        ! instantaneous flow
+     real,allocatable    :: Qout_ens(:,:)  ! river outflow [m3/s], for
+                                           !  ensemble mode
      integer             :: useens         ! ensemble mode
-end type RAPID_routing_dec
+  end type RAPID_routing_dec
 
   type(RAPID_routing_dec), allocatable :: RAPID_routing_struc(:)
 
 contains
- 
+
 !BOP
 !
 ! !ROUTINE: RAPID_routingInit
 ! \label{RAPID_routingInit}
-! 
+!
   subroutine RAPID_routingInit
-    !USES: 
+    !USES:
     use LIS_coreMod
     use LIS_timeMgrMod
     use LIS_logMod
-    use LIS_routingMod    
-        
-    integer              :: n 
-    integer              :: ftn 
+    use LIS_routingMod
+
+    integer              :: n
     integer              :: status
-    integer              :: i,j,k
     type(ESMF_ArraySpec) :: realarrspec
     type(ESMF_Field)     :: sf_runoff_field
     type(ESMF_Field)     :: baseflow_field
-    type(ESMF_Field)     :: sf_runoff_count_field
     real, pointer        :: sfrunoff(:)
     real, pointer        :: baseflow(:)
     character*10         :: time
 
+    external :: RAPID_check_domain_size
+
     allocate(RAPID_routing_struc(LIS_rc%nnest))
- 
-!TODO: change setting   
+
+!TODO: change setting
     do n=1, LIS_rc%nnest
        RAPID_routing_struc(n)%imis     = -9999 !! undefined integer value
        RAPID_routing_struc(n)%numout   = 0
        RAPID_routing_struc(n)%fileopen = 0
     enddo
-    
+
     call ESMF_ConfigFindLabel(LIS_config,&
          "RAPID routing model time step:",rc=status)
     do n=1, LIS_rc%nnest
@@ -137,7 +139,7 @@ contains
 
        call LIS_parseTimeString(time,RAPID_routing_struc(n)%dt)
     enddo
-    
+
     call ESMF_ConfigFindLabel(LIS_config,&
          "RAPID routing model output interval:",rc=status)
     do n=1, LIS_rc%nnest
@@ -157,8 +159,15 @@ contains
 
        call LIS_parseTimeString(time,RAPID_routing_struc(n)%routingInterval)
     enddo
-    
+
+#ifdef PETSc
     write(LIS_logunit,*) '[INFO] Initializing the RAPID routing scheme....'
+#else
+    write(LIS_logunit,*) '[ERR] RAPID called w/o PETSc support!'
+    write(LIS_logunit,*) '[ERR] Reconfigure and recompile with'
+    write(LIS_logunit,*) '[ERR]     the PETSc library enabled.'
+    call LIS_endrun()
+#endif
 
     do n=1, LIS_rc%nnest
        RAPID_routing_struc(n)%initCheck = .true.
@@ -242,7 +251,8 @@ contains
        call LIS_verify(status,"RAPID output influence: not defined")
     enddo
 
-    call ESMF_ConfigFindLabel(LIS_config,"RAPID uncertainty quantification:",rc=status)
+    call ESMF_ConfigFindLabel(LIS_config,"RAPID uncertainty quantification:", &
+         rc=status)
     do n=1, LIS_rc%nnest
        call ESMF_ConfigGetAttribute(LIS_config,&
             RAPID_routing_struc(n)%buq,rc=status)
@@ -263,25 +273,29 @@ contains
        call LIS_verify(status,"RAPID routing option: not defined")
     enddo
 
-    call ESMF_ConfigFindLabel(LIS_config,"RAPID cost function phi option:",rc=status)
+    call ESMF_ConfigFindLabel(LIS_config,"RAPID cost function phi option:", &
+         rc=status)
     do n=1, LIS_rc%nnest
        call ESMF_ConfigGetAttribute(LIS_config,&
             RAPID_routing_struc(n)%phi_opt,rc=status)
        call LIS_verify(status,"RAPID cost function phi option: not defined")
     enddo
 
-    call ESMF_ConfigFindLabel(LIS_config,"RAPID river connectivity file:",rc=status)
+    call ESMF_ConfigFindLabel(LIS_config,"RAPID river connectivity file:", &
+         rc=status)
     do n=1, LIS_rc%nnest
        call ESMF_ConfigGetAttribute(LIS_config,&
             RAPID_routing_struc(n)%connectfile,rc=status)
        call LIS_verify(status,"RAPID river connectivity file: not defined")
     enddo
 
-    call ESMF_ConfigFindLabel(LIS_config,"RAPID max number of upstream reaches:",rc=status)
+    call ESMF_ConfigFindLabel(LIS_config, &
+         "RAPID max number of upstream reaches:",rc=status)
     do n=1, LIS_rc%nnest
        call ESMF_ConfigGetAttribute(LIS_config,&
             RAPID_routing_struc(n)%max_reach,rc=status)
-       call LIS_verify(status,"RAPID max number of upstream reaches: not defined")
+       call LIS_verify(status, &
+            "RAPID max number of upstream reaches: not defined")
     enddo
 
     call ESMF_ConfigFindLabel(LIS_config,"RAPID river weight table:",rc=status)
@@ -291,21 +305,24 @@ contains
        call LIS_verify(status,"RAPID river weight table: not defined")
     enddo
 
-    call ESMF_ConfigFindLabel(LIS_config,"RAPID river basin ID file:",rc=status)
+    call ESMF_ConfigFindLabel(LIS_config,"RAPID river basin ID file:", &
+         rc=status)
     do n=1, LIS_rc%nnest
        call ESMF_ConfigGetAttribute(LIS_config,&
             RAPID_routing_struc(n)%basinIDfile,rc=status)
        call LIS_verify(status,"RAPID river basin ID file: not defined")
     enddo
 
-    call ESMF_ConfigFindLabel(LIS_config,"RAPID Muskingum parameter k file:",rc=status)
+    call ESMF_ConfigFindLabel(LIS_config,"RAPID Muskingum parameter k file:", &
+         rc=status)
     do n=1, LIS_rc%nnest
        call ESMF_ConfigGetAttribute(LIS_config,&
             RAPID_routing_struc(n)%kfile,rc=status)
        call LIS_verify(status,"RAPID Muskingum parameter k file: not defined")
     enddo
 
-    call ESMF_ConfigFindLabel(LIS_config,"RAPID Muskingum parameter x file:",rc=status)
+    call ESMF_ConfigFindLabel(LIS_config,"RAPID Muskingum parameter x file:", &
+         rc=status)
     do n=1, LIS_rc%nnest
        call ESMF_ConfigGetAttribute(LIS_config,&
             RAPID_routing_struc(n)%xfile,rc=status)
@@ -339,26 +356,31 @@ contains
 
     ! for RAPID output
     do n=1, LIS_rc%nnest
-       allocate(RAPID_routing_struc(n)%riv_bas_id(RAPID_routing_struc(n)%n_riv_bas))
+       allocate(RAPID_routing_struc(n)%riv_bas_id( &
+            RAPID_routing_struc(n)%n_riv_bas))
        RAPID_routing_struc(n)%riv_bas_id=-9999
 
-       allocate(RAPID_routing_struc(n)%riv_tot_lon(RAPID_routing_struc(n)%n_riv_bas))
+       allocate(RAPID_routing_struc(n)%riv_tot_lon( &
+            RAPID_routing_struc(n)%n_riv_bas))
        RAPID_routing_struc(n)%riv_tot_lon=-9999
-       allocate(RAPID_routing_struc(n)%riv_tot_lat(RAPID_routing_struc(n)%n_riv_bas))
+       allocate(RAPID_routing_struc(n)%riv_tot_lat( &
+            RAPID_routing_struc(n)%n_riv_bas))
        RAPID_routing_struc(n)%riv_tot_lat=-9999
     enddo
 
     ! for initializing river outflow (also needs it for restart mode)
     do n=1, LIS_rc%nnest
        if(RAPID_routing_struc(n)%useens==2) then
-          allocate(RAPID_routing_struc(n)%Qout_ens(RAPID_routing_struc(n)%n_riv_bas,LIS_rc%nensem(n)))
+          allocate(RAPID_routing_struc(n)%Qout_ens( &
+               RAPID_routing_struc(n)%n_riv_bas,LIS_rc%nensem(n)))
           RAPID_routing_struc(n)%Qout_ens=0.0
        else
-          allocate(RAPID_routing_struc(n)%Qout(RAPID_routing_struc(n)%n_riv_bas))
+          allocate(RAPID_routing_struc(n)%Qout( &
+               RAPID_routing_struc(n)%n_riv_bas))
           RAPID_routing_struc(n)%Qout=0.0
        endif
     enddo
-     
+
     do n=1, LIS_rc%nnest
        call ESMF_ArraySpecSet(realarrspec,rank=1,typekind=ESMF_TYPEKIND_R4,&
             rc=status)
@@ -392,18 +414,18 @@ contains
        call ESMF_stateAdd(LIS_runoff_state(n),(/baseflow_field/),rc=status)
        call LIS_verify(status, 'ESMF_StateAdd failed for base flow')
     enddo
-   
+
     do n=1,LIS_rc%nnest
        call LIS_registerAlarm("RAPID router model alarm",&
             RAPID_routing_struc(n)%dt,RAPID_routing_struc(n)%dt)
-       
+
        call LIS_registerAlarm("RAPID router output alarm",&
             RAPID_routing_struc(n)%dt,RAPID_routing_struc(n)%outInterval)
-       
+
        call LIS_registerAlarm("RAPID router restart alarm",&
-            RAPID_routing_struc(n)%dt,RAPID_routing_struc(n)%rstInterval)          
+            RAPID_routing_struc(n)%dt,RAPID_routing_struc(n)%rstInterval)
     enddo
-   
+
   end subroutine RAPID_routingInit
 
 end module RAPID_routingMod
