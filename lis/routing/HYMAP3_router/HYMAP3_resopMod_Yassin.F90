@@ -104,7 +104,7 @@ contains
       goto 1
     endif
 
-    imon=mod(int(time),1000)/100
+    imon=mod(int(time)/100,100)
     !compute current volume in dam grid cell
     volsim=max(0.,rivsto+fldsto+(inflow+runoff)*dble(dt))
     !compute reservoir volume based on ExV curve
