@@ -59,7 +59,7 @@ CONTAINS
 #endif
                ids,ide,  jds,jde,  kds,kde,                    &
                ims,ime,  jms,jme,  kms,kme,                    &
-               its,ite,  jts,jte,  kts,kte,                    &
+               its,ite,  jts,jte,  kts,kte, PRINTDEBUG, loctime,            &
                MP_RAINC, MP_RAINNC, MP_SHCV, MP_SNOW, MP_GRAUP, MP_HAIL     )
 !----------------------------------------------------------------
     USE MODULE_SF_NOAHMPLSM_401
@@ -77,6 +77,8 @@ CONTAINS
 
 ! Added LIS undefined value as an input - David Mocko
     REAL,    INTENT(IN   ) ::  LIS_undef_value
+    INTEGER,                                         INTENT(IN   ) ::  PRINTDEBUG ! TML: Debugging Flag
+    real*8,  INTENT(IN   )  :: loctime
     INTEGER,                                         INTENT(IN   ) ::  ITIMESTEP ! timestep number
     INTEGER,                                         INTENT(IN   ) ::  YR        ! 4-digit year
     REAL,                                            INTENT(IN   ) ::  JULIAN    ! Julian day
@@ -795,6 +797,158 @@ CONTAINS
        IF(VEGTYP == 27) FVEG = 0.0
        IF(VEGTYP == 27) PLAI = 0.0
 
+       !print*, 'I= ',I
+       !print*, 'J= ',J
+       
+       if (PRINTDEBUG .eq. 10) then
+       !print*, 'START VARIABLES: '
+       !print*, 'TIME= ',loctime
+       !print*, 'XLAT = ', XLAT(I,J)
+       !print*, 'XLONG = ',XLONG(I,J)
+       !print*, 'T_ML = ',T_ML
+       !print*, 'Q_ML = ',Q_ML
+       !print*, 'U_ML = ',U_ML
+       !print*, 'V_ML = ',V_ML
+       !print*, 'SWDN = ',SWDN
+       !print*, 'LWDN = ',LWDN
+       !print*, 'P_ML = ',P_ML
+       !print*, 'PSFC = ',PSFC
+       !print*, 'PRCP = ',PRCP
+       !print*, 'TBOT =',TBOT
+       !print*, 'FOLN =',FOLN
+       !print*, 'FICEOLD =',FICEOLD
+       !print*, 'Z_ML =',Z_ML
+       !print*, 'ALBOLD =',ALBOLD
+       !print*, 'SNEQVO =',SNEQVO
+       !print*, 'SMCWTD = ',SMCWTD
+       !print*, 'ZWT = ',ZWT
+       !print*, 'SMC-1 = ',SMC(1)
+       !print*, 'SMC-2 = ',SMC(2)
+       !print*, 'SMC-3 = ',SMC(3)
+       !print*, 'SMC-4 = ',SMC(4)
+       !print*, 'STC-1 = ',STC(1)
+       !print*, 'STC-2 = ',STC(2)
+       !print*, 'STC-3 = ',STC(3)
+       !print*, 'STC-4 = ',STC(4)
+       !print*, 'SMH2O-1 =',SMH2O(1)
+       !print*, 'SMH2O-2 =',SMH2O(2)
+       !print*, 'SMH2O-3 =',SMH2O(3)
+       !print*, 'SMH2O-4 =',SMH2O(4)
+       !print*, 'TAH =',TAH
+       !print*, 'EAH =',EAH
+       !print*, 'FWET =',FWET
+       !print*, 'CANLIQ =',CANLIQ
+       !print*, 'CANICE =',CANICE
+       !print*, 'TV =',TV
+       !print*, 'TG =',TG
+       !print*, 'QSFC1D =',QSFC1D
+       !print*, 'QSNOW =',QSNOW
+       !print*, 'ISNOW =',ISNOW
+       !print*, 'ZSNSO =',ZSNSO
+       !print*, 'SNDPTH =',SNDPTH
+       !print*, 'SWE =',SWE
+       !print*, 'SNICE =',SNICE
+       !print*, 'SNLIQ =',SNLIQ
+       !print*, 'ZWT =',ZWT
+       !print*, 'WA =',WA
+       !print*, 'WT =',WT
+       !print*, 'WSLAKE =',WSLAKE
+       !print*, 'LFMASS =',LFMASS
+       !print*, 'RTMASS =',RTMASS
+       !print*, 'STMASS =',STMASS
+       !print*, 'WOOD =',WOOD
+       !print*, 'STBLCP =',STBLCP
+       !print*, 'FASTCP =',FASTCP
+       !print*, 'PLAI =',PLAI
+       !print*, 'PSAI =',PSAI
+       !print*, 'CM =',CM
+       !print*, 'CH =',CH
+       !print*, 'TAUSS =',TAUSS
+       !print*, 'GRAIN =',GRAIN
+       !print*, 'GDD =',GDD
+       !print*, 'PGS =',PGS
+       !print*, 'SMCWTD =',SMCWTD
+       !print*, 'DEEPRECH = ',DEEPRECH
+       !print*, 'RECH = ',RECH
+       !print*, 'GECROS1D = ',GECROS1D
+       !print*, 'Z0WRF =',Z0WRF
+       !print*, 'FSA =',FSA
+       !print*, 'FSR =',FSR
+       !print*, 'FIRA =',FIRA
+       !print*, 'FSH =',FSH
+       !print*, 'SSOIL =',SSOIL
+       !print*, 'FCEV =',FCEV
+       !print*, 'FGEV =',FGEV
+       !print*, 'FCTR =',FCTR
+       !print*, 'ECAN =',ECAN
+       !print*, 'ETRAN =',ETRAN
+       !print*, 'ESOIL =',ESOIL
+       !print*, 'TRAD =',TRAD
+       !print*, 'SUBSNOW =',SUBSNOW
+       !print*, 'RELSMC =',RELSMC
+       !print*, 'TGB =',TGB
+       !print*, 'TGV =',TGV
+       !print*, 'T2MV =',T2MV
+       !print*, 'T2MB =',T2MB
+       !print*, 'Q2MV =',Q2MV
+       !print*, 'Q2MB =',Q2MB
+       !print*, 'RUNSF =',RUNSF
+       !print*, 'RUNSB =',RUNSB
+       !print*, 'APAR =',APAR
+       !print*, 'PSN =',PSN
+       !print*, 'SAV =',SAV
+       !print*, 'SAG =',SAG
+       !print*, 'FSNO =',FSNO
+       !print*, 'NEE =',NEE
+       !print*, 'GPP =',GPP
+       !print*, 'NPP =',NPP
+       !print*, 'FVEGMP =',FVEGMP
+       !print*, 'SALB =',SALB
+       !print*, 'QSNBOT =',QSNBOT
+       !print*, 'PONDING =',PONDING
+       !print*, 'PONDING1 =',PONDING1
+       !print*, 'PONDING2 =',PONDING2
+       !print*, 'RSSUN =',RSSUN
+       !print*, 'RSSHA =',RSSHA
+       !print*, 'BGAP =',BGAP
+       !print*, 'WGAP =',WGAP
+       !print*, 'CHV =',CHV
+       !print*, 'CHB =',CHB
+       !print*, 'EMISSI =',EMISSI
+       !print*, 'SHG =',SHG
+       !print*, 'SHC =',SHC
+       !print*, 'SHB =',SHB
+       !print*, 'EVG =',EVG
+       !print*, 'EVB =',EVB
+       !print*, 'GHV =',GHV
+       !print*, 'GHB =',GHB
+       !print*, 'IRG =',IRG
+       !print*, 'IRC =',IRC
+       !print*, 'IRB =',IRB
+       !print*, 'TR =',TR
+       !print*, 'EVC =',EVC
+       !print*, 'FGEV_PET =',FGEV_PET
+       !print*, 'FCEV_PET =',FCEV_PET
+       !print*, 'FCTR_PET =',FCTR_PET
+       !print*, 'CHLEAF =',CHLEAF
+       !print*, 'CHUC =',CHUC
+       !print*, 'CHV2 =',CHV2
+       !print*, 'CHB2 =',CHB2
+       !print*, 'FPICE =',FPICE
+       !print*, 'PAHV =',PAHV
+       !print*, 'PAHG =',PAHG
+       !print*, 'PAHB =',PAHB
+       !print*, 'PAH =',PAH
+       !print*, 'LAISUN =',LAISUN
+       !print*, 'LAISHA =',LAISHA
+       !print*, 'RB =',RB
+       !print*, 'RIVSTO =',rivsto
+       !print*, 'FLDSTO =',fldsto
+       !print*, 'FLDFRC =',fldfrc
+       !print*, 'SFCHEADRT(i,j) =',sfcheadrt(i,j)
+       endif
+
+
        IF ( VEGTYP == ISICE_TABLE ) THEN
          ICE = -1                           ! Land-ice point
          CALL NOAHMP_OPTIONS_GLACIER(IOPT_ALB  ,IOPT_SNF  ,IOPT_TBOT, IOPT_STC, IOPT_GLA , IOPT_SNDPTH)
@@ -944,6 +1098,154 @@ CONTAINS
             INFXSRT(i,j) = RUNSF*dt        !mm , surface runoff
 #endif
 
+       ! Check of latitude is 0, effectively comments out this block... TML
+       if (PRINTDEBUG .eq. 10) then
+       !print*, 'END VARIABLES: '
+       !print*, 'TIME= ',loctime
+       !print*, 'XLAT = ', XLAT(I,J)
+       !print*, 'XLONG = ',XLONG(I,J)
+       !print*, 'T_ML = ',T_ML
+       !print*, 'Q_ML = ',Q_ML
+       !print*, 'U_ML = ',U_ML
+       !print*, 'V_ML = ',V_ML
+       !print*, 'SWDN = ',SWDN
+       !print*, 'LWDN = ',LWDN
+       !print*, 'P_ML = ',P_ML
+       !print*, 'PSFC = ',PSFC
+       !print*, 'PRCP = ',PRCP
+       !print*, 'TBOT =',TBOT
+       !print*, 'FOLN =',FOLN
+       !print*, 'FICEOLD =',FICEOLD
+       !print*, 'Z_ML =',Z_ML
+       !print*, 'ALBOLD =',ALBOLD
+       !print*, 'SNEQVO =',SNEQVO
+       !print*, 'SMCWTD = ',SMCWTD
+       !print*, 'ZWT = ',ZWT
+       !print*, 'SMC-1 = ',SMC(1)
+       !print*, 'SMC-2 = ',SMC(2)
+       !print*, 'SMC-3 = ',SMC(3)
+       !print*, 'SMC-4 = ',SMC(4)
+       !print*, 'STC-1 = ',STC(1)
+       !print*, 'STC-2 = ',STC(2)
+       !print*, 'STC-3 = ',STC(3)
+       !print*, 'STC-4 = ',STC(4)
+       !print*, 'SMH2O-1 =',SMH2O(1)
+       !print*, 'SMH2O-2 =',SMH2O(2)
+       !print*, 'SMH2O-3 =',SMH2O(3)
+       !print*, 'SMH2O-4 =',SMH2O(4)
+       !print*, 'TAH =',TAH
+       !print*, 'EAH =',EAH
+       !print*, 'FWET =',FWET
+       !print*, 'CANLIQ =',CANLIQ
+       !print*, 'CANICE =',CANICE
+       !print*, 'TV =',TV
+       !print*, 'TG =',TG
+       !print*, 'QSFC1D =',QSFC1D
+       !print*, 'QSNOW =',QSNOW
+       !print*, 'ISNOW =',ISNOW
+       !print*, 'ZSNSO =',ZSNSO
+       !print*, 'SNDPTH =',SNDPTH
+       !print*, 'SWE =',SWE
+       !print*, 'SNICE =',SNICE
+       !print*, 'SNLIQ =',SNLIQ
+       !print*, 'ZWT =',ZWT
+       !print*, 'WA =',WA
+       !print*, 'WT =',WT
+       !print*, 'WSLAKE =',WSLAKE
+       !print*, 'LFMASS =',LFMASS
+       !print*, 'RTMASS =',RTMASS
+       !print*, 'STMASS =',STMASS
+       !print*, 'WOOD =',WOOD
+       !print*, 'STBLCP =',STBLCP
+       !print*, 'FASTCP =',FASTCP
+       !print*, 'PLAI =',PLAI
+       !print*, 'PSAI =',PSAI
+       !print*, 'CM =',CM
+       !print*, 'CH =',CH
+       !print*, 'TAUSS =',TAUSS
+       !print*, 'GRAIN =',GRAIN
+       !print*, 'GDD =',GDD
+       !print*, 'PGS =',PGS
+       !print*, 'SMCWTD =',SMCWTD
+       !print*, 'DEEPRECH = ',DEEPRECH
+       !print*, 'RECH = ',RECH
+       !print*, 'GECROS1D = ',GECROS1D
+       !print*, 'Z0WRF =',Z0WRF
+       !print*, 'FSA =',FSA
+       !print*, 'FSR =',FSR
+       !print*, 'FIRA =',FIRA
+       !print*, 'FSH =',FSH
+       !print*, 'SSOIL =',SSOIL
+       !print*, 'FCEV =',FCEV
+       !print*, 'FGEV =',FGEV
+       !print*, 'FCTR =',FCTR
+       !print*, 'ECAN =',ECAN
+       !print*, 'ETRAN =',ETRAN
+       !print*, 'ESOIL =',ESOIL
+       !print*, 'TRAD =',TRAD
+       !print*, 'SUBSNOW =',SUBSNOW
+       !print*, 'RELSMC =',RELSMC
+       !print*, 'TGB =',TGB
+       !print*, 'TGV =',TGV
+       !print*, 'T2MV =',T2MV
+       !print*, 'T2MB =',T2MB
+       !print*, 'Q2MV =',Q2MV
+       !print*, 'Q2MB =',Q2MB
+       !print*, 'RUNSF =',RUNSF
+       !print*, 'RUNSB =',RUNSB
+       !print*, 'APAR =',APAR
+       !print*, 'PSN =',PSN
+       !print*, 'SAV =',SAV
+       !print*, 'SAG =',SAG
+       !print*, 'FSNO =',FSNO
+       !print*, 'NEE =',NEE
+       !print*, 'GPP =',GPP
+       !print*, 'NPP =',NPP
+       !print*, 'FVEGMP =',FVEGMP
+       !print*, 'SALB =',SALB
+       !print*, 'QSNBOT =',QSNBOT
+       !print*, 'PONDING =',PONDING
+       !print*, 'PONDING1 =',PONDING1
+       !print*, 'PONDING2 =',PONDING2
+       !print*, 'RSSUN =',RSSUN
+       !print*, 'RSSHA =',RSSHA
+       !print*, 'BGAP =',BGAP
+       !print*, 'WGAP =',WGAP
+       !print*, 'CHV =',CHV
+       !print*, 'CHB =',CHB
+       !print*, 'EMISSI =',EMISSI
+       !print*, 'SHG =',SHG
+       !print*, 'SHC =',SHC
+       !print*, 'SHB =',SHB
+       !print*, 'EVG =',EVG
+       !print*, 'EVB =',EVB
+       !print*, 'GHV =',GHV
+       !print*, 'GHB =',GHB
+       !print*, 'IRG =',IRG
+       !print*, 'IRC =',IRC
+       !print*, 'IRB =',IRB
+       !print*, 'TR =',TR
+       !print*, 'EVC =',EVC
+       !print*, 'FGEV_PET =',FGEV_PET
+       !print*, 'FCEV_PET =',FCEV_PET
+       !print*, 'FCTR_PET =',FCTR_PET
+       !print*, 'CHLEAF =',CHLEAF
+       !print*, 'CHUC =',CHUC
+       !print*, 'CHV2 =',CHV2
+       !print*, 'CHB2 =',CHB2
+       !print*, 'FPICE =',FPICE
+       !print*, 'PAHV =',PAHV
+       !print*, 'PAHG =',PAHG
+       !print*, 'PAHB =',PAHB
+       !print*, 'PAH =',PAH
+       !print*, 'LAISUN =',LAISUN
+       !print*, 'LAISHA =',LAISHA
+       !print*, 'RB =',RB
+       !print*, 'RIVSTO =',rivsto
+       !print*, 'FLDSTO =',fldsto
+       !print*, 'FLDFRC =',fldfrc
+       !print*, 'SFCHEADRT(i,j) =',sfcheadrt(i,j)       
+       endif
 
 ! INPUT/OUTPUT
 
@@ -1730,7 +2032,7 @@ SUBROUTINE PEDOTRANSFER_SR2006(nsoil,sand,clay,orgm,parameters)
              else
                    waxy       (I,J) = 0.
                    wtxy       (I,J) = 0.
-                   areaxy     (I,J) = (DX * DY) / ( MSFTX(I,J) * MSFTY(I,J) )
+                   !areaxy     (I,J) = (DX * DY) / ( MSFTX(I,J) * MSFTY(I,J) )! SW, we calculate areaxy outside
              endif
 
            IF(IVGTYP(I,J) == ISBARREN_TABLE .OR. IVGTYP(I,J) == ISICE_TABLE .OR. &
@@ -2039,6 +2341,7 @@ SUBROUTINE PEDOTRANSFER_SR2006(nsoil,sand,clay,orgm,parameters)
     REAL :: FRLIQ,SMCEQDEEP
     REAL :: DELTAT,RCOND,TOTWATER
     REAL :: AA,BBB,CC,DD,DX,FUNC,DFUNC,DDZ,EXPON,SMC,FLUX
+    REAL :: WTDQRFMAX
     REAL, DIMENSION(1:NSOIL) :: SMCEQ,ZSOIL
     REAL,      DIMENSION( ims:ime, jms:jme )    :: QLAT, QRF
     INTEGER,   DIMENSION( ims:ime, jms:jme )    :: LANDMASK !-1 for water (ice or no ice) and glacial areas, 1 for land where the LSM does its soil moisture calculations
@@ -2050,10 +2353,12 @@ SUBROUTINE PEDOTRANSFER_SR2006(nsoil,sand,clay,orgm,parameters)
           ZSOIL(NS)       = ZSOIL(NS-1) - DZS(NS)
        END DO
 
+        ! SW,kludge solution to solve boundary divide by zero
+       !itf=min0(ite,ide-1)
+       !jtf=min0(jte,jde-1)
 
-       itf=min0(ite,ide-1)
-       jtf=min0(jte,jde-1)
-
+       itf=min0(ite,ide) ! SW
+       jtf=min0(jte,jde) ! SW 
 
     WHERE(IVGTYP.NE.ISWATER_TABLE.AND.IVGTYP.NE.ISICE_TABLE)
          LANDMASK=1
@@ -2061,9 +2366,10 @@ SUBROUTINE PEDOTRANSFER_SR2006(nsoil,sand,clay,orgm,parameters)
          LANDMASK=-1
     ENDWHERE
     
-    PEXP = 1.0
+    PEXP = 0.0
 
     DELTAT=365.*24*3600. !1 year
+    WTDQRFMAX=-20.0 !TML: Maximum depth to enable full PEXP for MMF Fix
 
 !readjust the raw aggregated water table from hires, so that it is better compatible with topography
 
@@ -2071,6 +2377,25 @@ SUBROUTINE PEDOTRANSFER_SR2006(nsoil,sand,clay,orgm,parameters)
     WTD=EQWTD
 
     NCOUNT=0
+
+     !DO J=jts,jtf
+     !   DO I=its,itf
+     !     IF(WTD(I,J).EQ.-37.11)THEN
+     !        print*, 'WTD = ',WTD(I,J)
+     !        print*, 'I = ',I
+     !        print*, 'J = ',J
+     !     ENDIF
+     !   ENDDO
+     !ENDDO
+
+    !print*, 'GROUNDWATER_INIT Initial Values'
+    !print*, 'WTD = ',WTD(18,12)
+    !print*, 'ISLTYP = ',ISLTYP(18,12)
+    !print*, 'SMC-1 = ',smois(18,1,12)
+    !print*, 'SMC-2 = ',smois(18,2,12)
+    !print*, 'SMC-3 = ',smois(18,3,12)
+    !print*, 'SMC-4 = ',smois(18,4,12)
+
 
  DO NITER=1,500
 
@@ -2100,6 +2425,14 @@ ENDIF
 
 EQWTD=WTD
 
+    !print*, 'GROUNDWATER_INIT Lateral Flow (1)'
+    !print*, 'WTD = ',WTD(18,12)
+    !print*, 'ISLTYP = ',ISLTYP(18,12)
+    !print*, 'SMC-1 = ',smois(18,1,12)
+    !print*, 'SMC-2 = ',smois(18,2,12)
+    !print*, 'SMC-3 = ',smois(18,3,12)
+    !print*, 'SMC-4 = ',smois(18,4,12)
+
 !after adjusting, where qlat > 1cm/year now wtd is at the surface.
 !it may still happen that qlat + rech > 0 and eqwtd-rbed <0. There the wtd can
 !rise to the surface (poor drainage) but the et will then increase.
@@ -2117,6 +2450,12 @@ EQWTD=WTD
                DDZ=0.
         ENDIF
 
+        ! TML: Constrain PEXP for deeper groundwater
+        IF (EQWTD(I,J) .LT. WTDQRFMAX) THEN
+            PEXP(I,J) = 0.0
+        ELSE
+            PEXP(I,J) = 1.0
+        ENDIF
 
         TOTWATER = AREA(I,J)*(QLAT(I,J)+RECHCLIM(I,J)*0.001)/DELTAT
 
@@ -2135,6 +2474,16 @@ EQWTD=WTD
 !make riverbed to be height down from the surface instead of above sea level
 
     RIVERBED = min( RIVERBED-TOPO, 0.)
+
+!TML: constrain PEXP if RIVERBED is low...
+
+    DO J=jts,jtf
+       DO I=its,itf
+           IF (RIVERBED(I,J) .LT. WTDQRFMAX) THEN
+               PEXP(I,J) = 0.0
+           ENDIF
+       ENDDO
+    ENDDO
 
 !now recompute lateral flow and flow to rivers to initialize deep soil moisture
 
@@ -2167,6 +2516,14 @@ EQWTD=WTD
           ENDIF
        ENDDO
     ENDDO
+
+    !print*, 'GROUNDWATER_INIT Lateral Flow (2)'
+    !print*, 'WTD = ',WTD(18,12)
+    !print*, 'ISLTYP = ',ISLTYP(18,12)
+    !print*, 'SMC-1 = ',smois(18,1,12)
+    !print*, 'SMC-2 = ',smois(18,2,12)
+    !print*, 'SMC-3 = ',smois(18,3,12)
+    !print*, 'SMC-4 = ',smois(18,4,12)
 
 !now compute eq. soil moisture, change soil moisture to be compatible with the water table and compute deep soil moisture
 
@@ -2213,6 +2570,8 @@ EQWTD=WTD
 
                            DX = FUNC/DFUNC
                            SMC = SMC - DX
+                           SMC = MAX(SMC,1.E-4) !TML FIX TO PREVENT EXTREMELY LOW SMC
+                           SMC = MIN(SMC,SMCMAX) !TML FIX TO PREVENT EXTREMELY HIGH SMC
                            IF ( ABS (DX) < 1.E-6)EXIT
                          ENDDO
 
@@ -2260,7 +2619,13 @@ EQWTD=WTD
           ENDDO
        ENDDO
 
-
+    !print*, 'GROUNDWATER_INIT Soil Update'
+    !print*, 'WTD = ',WTD(18,12)
+    !print*, 'ISLTYP = ',ISLTYP(18,12)
+    !print*, 'SMC-1 = ',smois(18,1,12)
+    !print*, 'SMC-2 = ',smois(18,2,12)
+    !print*, 'SMC-3 = ',smois(18,3,12)
+    !print*, 'SMC-4 = ',smois(18,4,12)
 
 
     END  SUBROUTINE GROUNDWATER_INIT
