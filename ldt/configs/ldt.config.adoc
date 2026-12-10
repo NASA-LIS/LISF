@@ -27,8 +27,10 @@ Not all options described here are available in the public version of LDT.
 |"`Statistical downscaling of met forcing`" |Statistical options to downscale or generate forcing climatologies
 |"`OPTUE parameter processing`" |Process the OPT/UE output to generate optimized parameters
 |"`USAFSI analysis`" |USAF Snow and Ice analysis
+|"`SNIP analysis`"   |USAF SNow and Ice Product
 |"`LISHydro preprocessing for WRFHydro`" |Preprocessing Option for WRFHydro
 |"`OPL E SMAP soil moisture retrieval`" |Operational 9-km enhanced SMAP soil moisture retrieval
+|"`OPL WSF brightness temperature resampling`" |Operational WSF-M (Weather Satellite Follow-on) brightness temperature resampling to the model grid
 |===
 
 .Example _ldt.config_ entry
@@ -87,6 +89,8 @@ Surface model types:  "LSM"
 |Noah.3.9 |Noah 3.9
 |Noah-MP.3.6 |Noah-MP 3.6
 |Noah-MP.4.0.1 |Noah-MP 4.0.1
+|Noah-MP.5.0 |Noah-MP 5.0
+|Noah-MP.5.2 |Noah-MP 5.2
 |CLM.2 |CLM version 2.0
 |CLM.4.5 |CLM version 4.5
 |VIC.4.1.1 |VIC 4.1.1
@@ -100,6 +104,7 @@ Surface model types:  "LSM"
 |RDHM.3.5.6 |Sacramento+snow17
 |GeoWRSI.2 |GeoWRSI, v2.0
 |SiB2 |SiB v2
+|AquaCrop.7.2 |AquaCrop 7.2
 ifdef::devonly[]
 |FASST |FASST
 |CABLE |CABLE
@@ -120,7 +125,7 @@ Land surface model:       Noah.3.3
 Lake model:               none
 ....
 
-`Routing model:` specifies the river routing model used in a LIS run.  Both HYMAP and HYMAP2 routing scheme parameters are supported in LDT.
+`Routing model:` specifies the river routing model used in a LIS run.  HYMAP, HYMAP2 and HYMAP3 routing scheme parameters are supported in LDT.
 
 .Example _ldt.config_ entry
 ....
@@ -1154,6 +1159,7 @@ Incorporate crop information:   .false.
 |UMDCROPMAP |UMD+CROPMAP crop type map. For more info, please refer to Ozdogan et al. (2010; JHM).
 |Monfreda08 |FAOSTAT05 crop type maps. For more info, please refer to Monfreda et al. (2008).
 |CONSTANT |Ability to set a constant crop type for a set classification.
+|MIRCA    |MIRCA2000 crop type maps. For more info, please refer to Portmann et al. (2010).
 |===
 
 .Example _ldt.config_ entry
@@ -1171,6 +1177,8 @@ Crop type data source:  "none"
 |CROPMAP |19 classes; named by Ozdogan et al.(2010), used Leff et al.(2004)
 |FAOSTAT01 |19 classes; Used by Leff et al.(2004), considered obsolete
 |FAOSTAT05 |175 classes; Used by Monfreda et al. (2008)
+|MIRCA     |26 classes; Used by Portmann et al. (2010)
+|MIRCA52   |26 classes for irrigated and rainfed, total of 52 classes.
 |===
 
 .Example _ldt.config_ entry
@@ -1185,27 +1193,24 @@ Crop classification:       "FAOSTAT01"
 Crop library directory:  "../LS_PARAMETERS/crop_params/Crop.Library.Files/"
 ....
 
-`Assign crop value type:` specifies the type of crop presence, such as a "`single`" crop or "`multiple`" crops given within a gridcell.  Currently, only the "`single`" option is supported.
+`Assign crop value type:` specifies the type of crop presence, such as a "`single`" crop or "`multiple`" crops given within a gridcell.  Currently, only the "`single`" option is supported. "`none`" assigns crop types specified by `Crop type data source:`.
 
 .Example _ldt.config_ entry
 ....
 Assign crop value type:    "none"
 ....
-
-`Assign single crop value:` specifies whether to assign a single crop value from an actual crop library inventory, such as FAOSTAT01, which is also known as the CROPMAP classification used in Ozdogan et al. (2010).  By turning on this option (.true.), you can they specify what type of crop you want to assign, like "`maize`" to the user-specified option, `Default crop type:`. If "`maize`" was entered, then wherever the landcover map indicated a generic "`cropland`", the crop type field would be given a dominant "`maize`" type.
-
 [cols="<,<",]
 |===
 |Value |Description
 
-|.false. |Do not assign a single crop class to the crop type field.
-|.true. |Assign a single crop type, like "`maize`" to the crop type field.
+|none     | no crop type
+|single   | force single crop type
+|multiple | force multiple crop type
 |===
 
-.Example _ldt.config_ entry
-....
-Assign single crop value:     .true.    
-....
+By setting `Assign crop value type:` "`single`", you can specify what type of crop you want to assign, like "`maize`" to the user-specified option.
+`Default crop type:`. If "`maize`" was entered, then wherever the landcover map indicated a generic "`cropland`", the crop type field would be given a dominant "`maize`" type.
+
 
 `Default crop type:` specifies the default crop type that the user can enter and can be used in conjunction with assigning a single crop type value (see above).
 
@@ -1230,11 +1235,8 @@ Crop type file:  ./irrigation/conus_modis/UMD_N125C19.1gd4r
 |none |Data is on same grid as LIS output domain
 |mode |Upscale by selecting dominant type for each gridcell
 |tile |Read in tiled data or upscale by estimating gridcell fractions
+|average |Upscale by averaging pixels for each gridcell
 |===
-
-NOTE: LIS will be expecting "`mode`" or dominant crop type per
-gridcell at this time. Future versions will include landcover-crop tile
-options.
 
 .Example _ldt.config_ entry
 ....
@@ -1246,8 +1248,9 @@ Crop map spatial transform:   mode
 [cols="<,<",]
 |===
 |Value |Description
-
+|none  |not used
 |GRIPC |Irrigation map, by Salmon (2013).
+|AQUASTAT |Irrigated areas by type (drip, flood, and sprinkler), by FAO.
 |===
 
 .Example _ldt.config_ entry
@@ -1257,7 +1260,7 @@ Irrigation type data source:  "none"
 
 `Irrigation type map:` specifies the location of an irrigation type file. This file contains different irrigation categories (types) that can be used in conjunction with an irrigation fraction map.
 
-A special land-use/irrigation-related map, known as the Global Rain-Fed, Irrigated, and Paddy Croplands (GRIPC) Dataset (Salmon, 2013), has also been implemented as an option to LDT. Currently, no models in LIS utilize this map but opportunities exist for the user community to utilize for their landcover and irrigation modeling needs.
+A special land-use/irrigation-related map, known as the Global Rain-Fed, Irrigated, and Paddy Croplands (GRIPC) Dataset (Salmon, 2013), has also been implemented as an option to LDT. GRIPC provides crop water resources whose pixels are labeled as 1 = Rain-fed croplands, 2 = Irrigated croplands, 3 = Paddy croplands, and 4 = Not cropped.  The Irrigated croplands need to be mapped into irrigation method types via `Assign irrigation type:` and `Assign sprinkler fraction:`.
 
 .Example _ldt.config_ entry
 ....
@@ -1281,7 +1284,29 @@ Irrigation type map: ../LS_PARAMETERS/irrigation/irrigtype_map.bin
 Irrigation type spatial transform:    mode
 ....
 
-`Irrigation fraction data source:` specifies the irrigation method type dataset source to be read in. Current source options include:
+`Assign irrigation type:` specifies irrigation types of sprinkler, drip, and flood for corresponding crop water source information provided by GRIPC. Applicable when GRIPC is chosen for `Irrigation type data source:`.
+
+[cols="<,<",]
+|===
+|Value |Description
+|sprinkler | assign as sprinkler
+|drip      | assign as drip
+|sprinkler+drip  | assign a fraction as sprinkler specified in `Assign sprinkler fraction`
+|===
+
+.Example _ldt.config_ entry
+....
+Assign irrigation type:  "sprinkler"
+....
+
+`Assign sprinkler fraction:` specifies a fraction of sprinkler+drip, ranging 0-1.
+
+.Example _ldt.config_ entry
+....
+Assign sprinkler fraction:  0.5
+....
+
+`Irrigation fraction data source:` specifies the irrigation area dataset source to be read in. Current source options include:
 
 [cols="<,<",]
 |===
@@ -1290,6 +1315,7 @@ Irrigation type spatial transform:    mode
 |MODIS_OG |Irrigation area fraction map by Ozdogan and Gutman (2008)
 |GRIPC |Irrigation area fraction map by Salmon (2013)
 |UserDerived |User derived irrigation fraction map
+|GIA |Irrigation area fraction map by Meier et al (2018)
 |===
 
 .Example _ldt.config_ entry
@@ -1347,6 +1373,22 @@ Irrigation fraction resolution (dx):       0.2500
 Irrigation fraction resolution (dy):       0.2500
 ....
 
+`Irrigation fraction type option:` specifies the irrigation method type if GRIPC is selected as `Irrigation fraction data source`. GRIPC pixels are labeled as 1 = Rain-fed croplands, 2 = Irrigated croplands, 3 = Paddy croplands, and 4 = Not cropped. Irrigation fraction is computed based on the fraction of Irrigated croplands (= sprinkler), Paddy Croplands (= paddy), or a sum of Irrigated and Paddy croplands ove the total pixels.
+
+[cols="<,<",]
+|===
+|Value |Description
+
+|sprinkler |sprinkler irrigation type, default.
+|paddy     |paddy irrigation type.
+|sprinkler+paddy  |a sum of sprinkler and paddy irrigation types.
+|===
+
+.Example _ldt.config_ entry
+....
+Irrigation fraction type option:  "sprinkler+paddy"
+....
+
 `Groundwater irrigation ratio map:` specifies the location of a groundwater irrigation fraction map file. This file contains the ratio (gridcell-based) that partitions the simulated irrigation water amount into groundwater source.
 
 .Example ldt.config entry
@@ -1371,6 +1413,74 @@ Groundwater irrigation ratio map: ./params/irrigGWratio2000.asc
 Groundwater irrigation ratio spatial transform: bilinear
 ....
 
+`Merge crop and irrigation information:` specifies whether to enable adding another dataset to be merged with those currently selected for `Irrigation fraction data source` and `Crop type data source` (i.e. merge GRIPC with GIA and MIRCA).  The primary irrigation fraction is separated into irrigated and paddy fractions.  Further, non-rice crops and rice fractions are adjusted to match irrigation and paddy, as well as rainfed crops are adjusted to rainfed area fractions. In older code logic, irrigation map was independent of land cover/crop data, thus irrigation fraction had to be scaled and assigned for appropriate vegetation tiles in LIS.  This “Merge” step replaces it and is now done in LDT.  If additional source to be merged is not present, it aligns Irrigation fraction data source with crop type data source and landcover data source via `Crop irrigation merge data source:`.
+
+.Example _ldt.config_ entry
+....
+Merge crop and irrigation information:   .false.
+....
+
+`Crop irrigation merge data source:` specifies the additional dataset to be merged with the irrigation fraction and crop type data.
+
+[cols="<,<",]
+|===
+|Value |Description
+|GRIPC | originally designed for merging GIA, GRIPC, and MIRCA datasets.
+|===
+
+.Example _ldt.config_ entry
+....
+Crop irrigation merge data source:  "GRIPC"
+....
+
+`Crop irrigation merge data map:` specifies the additional irrigation map file.
+
+.Example _ldt.config_ entry
+....
+Crop irrigation merge data map:   ./irrigtype_salmon2013_gia_ricemask.flt
+....
+
+`Crop irrigation merge data spatial transform:` specifies spatial trasformation method for the additional irrigation map file. Currently, tile is the default.
+
+.Example _ldt.config_ entry
+....
+Crop irrigation merge data spatial trasform:   tile
+....
+
+`Crop Calendar information:` specifies whether to enable processing crop calendar information.
+
+.Example _ldt.config_ entry
+....
+Crop Calendar information: .false.
+....
+
+`Crop Calendar data source:` specifies crop calendar data to be processed. Currently, only MIRCA is supported.
+
+.Example _ldt.config_ entry
+....
+Crop Calendar data source:  "MIRCA"
+....
+
+`Crop Calendar data map:` specifies crop calendar map to be read in. It is a place holder for future option.
+
+.Example _ldt.config_ entry
+....
+Crop Calendar data map:  "none"
+....
+
+`Crop Calendar data spatial transform:` specifies spatial transformation method for crop calendar data processing. It is a place holder for future option.
+
+.Example _ldt.config_ entry
+....
+Crop Calendar data spatial transform:  "average"
+....
+
+`Multiple Cropping Max Seasons:` specifies the number of seasons for multiple cropping.  Currently, the routine is hard-coded for 2 seasons.
+
+.Example _ldt.config_ entry
+....
+Multiple Cropping Max Seasons:  2
+....
 
 [[ssec-soilspecparams]]
 === Soil Parameters
@@ -1633,7 +1743,7 @@ Soil texture spatial transform:     none
 
 `Soil texture fill value for Antarctica:` indicates which soil texture value to be used if an arbitrary value fill is needed south of 60S. If not specified, value of `Soil texture fill value:` will be used.
 
-`Soil texture force exclusion of water points during fill:` indicates whether to force exclusion of water points when filling soil texture. Required when using STATSGOFAO south of 60S (texture is set to all water) and multiple surface model types are used.
+`Soil texture force exclusion of water points during fill:` indicates whether to force exclusion of water points when filling soil texture. Required when using STATSGOFAO, south of 60S (i.e., texture is set to all water), and multiple surface model types (e.g., LSM and Openwater) are used.
 
 [cols="<,<",]
 |===
@@ -1759,7 +1869,7 @@ Curvature number of bands:     1
 
 Topography maps
 
-`Elevation map:` specifies the elevation of the LIS grid. If the elevation map type selected is SRTM_Native, then the elevation file entry is actually just the directory path, which contains the tiled SRTM elevation files.
+`Elevation map:` specifies the elevation of the LIS grid. If the elevation map type selected is SRTM_Native, then the elevation file entry is actually just the directory path, which contains the tiled SRTM elevation files. Note: The SRTM tiles only go to 60deg S, and south of that the associated SRTM reader can fill in with GTOPO30 Antarctica tile files.
 
 `Slope map:` specifies the slope of the LIS grid. If the slope map type selected is SRTM_Native, then the file entry is actually just the directory path, which contains the tiled SRTM elevation files.  
 
@@ -2987,6 +3097,49 @@ SiB2 resolution (dx):               0.05
 SiB2 resolution (dy):               0.05
 ....
 
+`AquaCrop crop type data source:` specifies the data source for the crop types. Only current option is "`CONSTANT`".
+
+`AquaCrop crop library directory:` specifies the location of the crop library directory containing the AC_Crop.Inventory file and the AC_Crop.List directory containing the crop files.
+
+`AquaCrop crop type:` specifies the crop type used for the "`CONSTANT`" crop type data source option.
+
+`AquaCrop number of soil layers:` specifies the number of soil layers (from top to bottom).
+
+`AquaCrop soil layer thickness:` specifies the thickness of each soil layer.
+
+`AquaCrop temperature climatology directory:` specifies the directory containing the monthly climatologies of minimum and maximum temperatures used for the a priori parametrization of the fertility. The files are provided as formatted monthly .txt files for Tmin and Tmax.
+
+`AquaCrop reference year for climatology`: specifies the reference year to be used for the a priori parametrization of the fertility (usually set to the center of the period used to compute the climatologies).
+
+`AquaCrop temperature climatology spatial transform`: specifies the spatial transformation for the climatologies of minimum and maximum temperatures. Options include:
+
+[cols="<,<",]
+|===
+|Value |Description
+
+|none |Data on same grid as LDT domain
+|neighbor |Reinterpolate by selecting nearest gridcell neighbor
+|bilinear |Reinterpolate by using bilinear interpolation
+|===
+
+.Example _ldt.config_ entry
+....
+##AquaCrop crop file directories
+AquaCrop crop type data source: "CONSTANT"
+AquaCrop crop library directory: ./crop_params_dir/
+AquaCrop crop type: "crop_type"
+
+##AquaCrop soil layers
+AquaCrop number of soil layers: 2
+AquaCrop soil layer thickness: 0.3 0.9
+
+##AquaCrop tmin/tmax climatology
+AquaCrop temperature climatology directory: ./climatologies_dir/
+AquaCrop reference year for climatology: 2011
+AquaCrop temperature climatology spatial transform: "bilinear"
+....
+
+
 ==== WRSI model parameter files
 
 `WRSI landmask file:` specifies the location of the GeoWRSI 2.0 land mask file (default file is in *BIL format).
@@ -3463,7 +3616,8 @@ for ensemble restart generation. Options are:
 |Value |Description
 
 |none | Do not apply random sampling strategy
-|random sampling | Use random sampling strategy
+|"`random sampling`" | Use random sampling strategy
+|"`unperturbed sampling`" | Only use the non-perturbed member
 |===
 
 .Example _ldt.config_ entry
@@ -3603,6 +3757,7 @@ LIS output timestep:          1da
 |"`SMOS NRT NN soil moisture`" | SMOS Level 2 Soil Moisture Near Real Time Neural Network
 |"`THySM soil moisture`" | Thermal Hydraulic disaggregation of Soil Moisture
 |"`SMAP_E_OPL soil moisture`" | Operational 9-km enhanced SMAP soil moisture retrieval 
+|"`WSF soil moisture`" | WSF-M (Weather Satellite Follow-on) soil moisture retrievals from OPL pipeline (units in "`m3/m3`")
 |"`GEOS effective soil temperature`" | GEOS-FP effective soil temperature
 |"`CDFS GVF`" | CDFS green vegetation fraction (GVF) 
 |"`VIIRS GVF`" | VIIRS green vegetation fraction (GVF)
@@ -4119,7 +4274,7 @@ MCD15A2H LAI apply QC flags: 1
 
 `LIS TWS output map projection:` specifies the map projection used in the LIS model output.
 
-`LIS SWS output processing:` specifies whether to take surface water storage (SWS) computed by LIS with the HyMAP2 routing model into account when processing GRACE data. For more information about generating SWS inputs, please refer to Sections "`HYMAP2 Routing`" and "`Model Output Specifications`" in the _LIS Users' Guide_. When this setting is enabled, LDT looks for the LIS-generated SWS data in `./OUTPUT/ROUTING`. For more information about this feature, please refer to https://doi.org/10.1002/2017GL074684 and https://doi.org/10.1029/2019WR026259. Default value is 0. Acceptable values are:
+`LIS SWS output processing:` specifies whether to take surface water storage (SWS) computed by LIS with the HYMAP2 and HYMAP3 routing models into account when processing GRACE data. For more information about generating SWS inputs, please refer to Sections "`HYMAP2 Routing`", "`HYMAP3 Routing`" and "`Model Output Specifications`" in the _LIS Users' Guide_. When this setting is enabled, LDT looks for the LIS-generated SWS data in `./OUTPUT/ROUTING`. For more information about this feature, please refer to https://doi.org/10.1002/2017GL074684 and https://doi.org/10.1029/2019WR026259. Default value is 0. Acceptable values are:
 
 [cols="<,<",]
 |===
@@ -4390,10 +4545,17 @@ CDFS GVF data directory:   ./CDFS_GVF
 VIIRS GVF data directory:   ./VIIRS_GVF
 ....
 
+`WSF soil moisture data directory:` specifies the location of the directory containing the hourly WSF-M soil moisture retrieval files (`ARFS_SM_WSFM_*.nc`) generated by the WSF OPL pipeline.
+
+.Example _ldt.config_ entry
+....
+WSF soil moisture data directory:   ./wsf_sm_data
+....
+
 [[ssec-hymapopts]]
 === HYMAP routing options
 
-This section describes the parameters needed for the HYMAP and the HYMAP2 routing models.  The config entries only have "`HYMAP`" within them, as they apply to both HYMAP versions.
+This section describes the parameters needed for the HYMAP, HYMAP2 and HYMAP3 routing models.  The config entries only have "`HYMAP`" within them, as they apply to all HYMAP versions.
 
 `HYMAP river width map:` specifies the name of the HYMAP river width data file.
 
@@ -4419,9 +4581,9 @@ This section describes the parameters needed for the HYMAP and the HYMAP2 routin
 
 `HYMAP grid area map:` specifies the name of the grid area data file.
 
-`HYMAP drainage area map:` specifies the name of the drainage area data file.
+`HYMAP drainage area map:` specifies the name of the drainage area data file. This parameter is not used in HYMAP. But it is a "good-to-have" for post-processing purposes.
 
-`HYMAP basin map:` specifies the name of the basin map data file.
+`HYMAP basin map:` specifies the name of the basin map data file. This parameter is not used in HYMAP. But it is a "good-to-have" for post-processing purposes.
 
 `HYMAP basin mask map:` specifies the name of the basin mask data file.
 
@@ -4431,11 +4593,23 @@ This section describes the parameters needed for the HYMAP and the HYMAP2 routin
 
 `HYMAP baseflow time delay map:` specifies the name of the baseflow time delay data file.
 
-`HYMAP baseflow dwi ratio map:` specifies the name of the baseflow dwi ratio data file.  This is an optional parameter that is required only when "`HYMAP2 routing model dwi flag`" is set to 1 (turned on) in LIS in the _lis.config_ file.  If this flag is set to 0 in the _lis.config_ file, the baseflow dwi ratio map is not required.
+`HYMAP baseflow dwi ratio map:` specifies the name of the baseflow dwi ratio data file.  This is an optional parameter that is required only when "`HYMAP2 routing model dwi flag`" or "`HYMAP3 routing model dwi flag`" are set to 1 (turned on) in LIS in the _lis.config_ file.  If this flag is set to 0 in the _lis.config_ file, the baseflow dwi ratio map is not required.
 
-`HYMAP runoff dwi ratio map:` specifies the name of the runoff dwi ratio data file.  This is an optional parameter that is required only when "`HYMAP2 routing model dwi flag`" is set to 1 (turned on) in LIS in the _lis.config_ file.  If this flag is set to 0 in the _lis.config_ file, the runoff dwi ratio map is not required.
+`HYMAP runoff dwi ratio map:` specifies the name of the runoff dwi ratio data file.  This is an optional parameter that is required only when "`HYMAP2 routing model dwi flag`" or "`HYMAP3 routing model dwi flag`" are set to 1 (turned on) in LIS in the _lis.config_ file.  If this flag is set to 0 in the _lis.config_ file, the runoff dwi ratio map is not required.
 
-`HYMAP river flow type map:` specifies the name of the river flow type data file.  This is an optional parameter that is required only when "`HYMAP2 routing method`" is set to "`hybrid`" in LIS in the _lis.config_ file.  If the routing method is set to a different option, the river flow type map is not required.
+`HYMAP river flow type map:` specifies the name of the river flow type data file.  This is an optional parameter that is required only when "`HYMAP2 routing method`" or "`HYMAP3 routing method`" are set to "`hybrid`" in LIS in the _lis.config_ file.  If the routing method is set to a different option, the river flow type map is not required.
+
+`HYMAP urban drainage outlet map:` specifies the name of the baseflow time delay data file. This is an optional parameter that is required only when "`HYMAP2 routing method`" or "`HYMAP3 routing method`" are set to "`urban`". If the routing method is set to a different option, the urban drainage outlet map is not required.
+
+`HYMAP levee height map:` specifies the name of the baseflow time delay data file. This is an optional parameter that is required only when "`HYMAP2 levee`" or "`HYMAP3 levee:`" are set to "`1`". If the levee option is set to "`0`" or is not specified, the levee map is not required.
+
+`Land grid area map:` specifies the name of the baseflow time delay data file. This parameter is optional and not used in HYMAP routing models. But it is a "good-to-have" for post-processing purposes.
+
+`HYMAP node lon:` specifies the name of the grid node longitude data file. This parameter is optional and not used in HYMAP routing models. But it is a "good-to-have" for post-processing purposes.
+
+`HYMAP node lat:` specifies the name of the grid node latitude data file. This parameter is optional and not used in HYMAP routing models. But it is a "good-to-have" for post-processing purposes.
+
+`HYMAP runoff bias correction map:` specifies the name of the runoff bias correction data file. This is an optional parameter that is required only when "`HYMAP3 runoff bias correction:`" is set to "`1`". If the runoff bias correction option is set to "`0`" or is not specified, the runoff bias correction map is not required.
 
 .Example _ldt.config_ entry
 ....
@@ -4460,6 +4634,12 @@ HYMAP baseflow time delay map:           ../HYMAP_parms/lis_tbasflw_0125.bin
 HYMAP baseflow dwi ratio map:            ../HYMAP_parms/lis_basdwi_0125.bin
 HYMAP runoff dwi ratio map:              ../HYMAP_parms/lis_rundwi_0125.bin
 HYMAP river flow type map:               ../HYMAP_parms/lis_rivflw_0125.bin
+HYMAP urban drainage outlet map:         ../HYMAP_parms/lis_urban_0125.bin
+HYMAP levee height map:                  ../HYMAP_parms/lis_levee_0125.bin
+Land grid area map:                      ../HYMAP_parms/lis_lgrdare_0125.bin
+HYMAP node lon:                          ../HYMAP_parms/lis_nodelon_0125.bin
+HYMAP node lat:                          ../HYMAP_parms/lis_nodelat_0125.bin
+HYMAP runoff bias correction map:        ../HYMAP_parms/lis_runoff_bc_0125.bin
 ....
 
 This section also outlines the domain specifications of the HYMAP parameter data. For the HYMAP parameters spatial transform option, only "`none`" is supported at this time, and the user is required to input the HYMAP parameters at the grid and resolution of interest.
@@ -4797,9 +4977,23 @@ USAFSI skewed backQC snow depth threshold (m):  0.4
 
 `USAFSI bogus climatology snow depth value (m):` bogus value for climatology if not available
 
+`USAFSI source of ocean data:` specifies the source of the USAFSI ocean data.  Acceptable values are:
+
+[cols="<,<",]
+|===
+|Value |Description
+
+|GOFS   | Global Ocean Forecast System
+|ESPC-D | Earth System Prediction Capability - Deterministic
+|===
+
 `USAFSI GOFS SST data directory:` directory with GOFS sea surface temperature netCDF files
 
 `USAFSI GOFS CICE data directory:` directory with GOFS sea ice netCDF files
+
+`USAFSI ESPC-D SST data directory:` directory with ESPC-D sea surface temperature netCDF files
+
+`USAFSI ESPC-D CICE data directory:` directory with ESPC-D sea ice netCDF files
 
 `USAFSI LIS GRIB2 data directory:` directory with LIS GRIB2 2-m temperature analyses
 
@@ -4822,18 +5016,204 @@ USAFSI skewed backQC snow depth threshold (m):  0.4
 .Example _ldt.config_ entry
 ....
 USAFSI bogus climatology snow depth value (m): 0.2
-USAFSI GOFS SST data directory: ./SNODEPIN//GOFS
-USAFSI GOFS CICE data directory: ./SNODEPIN//GOFS
-USAFSI LIS GRIB2 data directory: /discover/nobackup/emkemp/AFWA/data/LIS_GRIB2
-USAFSI LIS GRIB2 security class: U
-USAFSI LIS GRIB2 data category:  C
+USAFSI source of ocean data: "ESPC-D"
+USAFSI GOFS SST data directory:   ./USAFSIIN/GOFS
+USAFSI GOFS CICE data directory:  ./USAFSIIN/GOFS
+USAFSI ESPC-D SST data directory:   ./USAFSIIN/ESPC-D
+USAFSI ESPC-D CICE data directory:  ./USAFSIIN/ESPC-D
+USAFSI LIS GRIB2 data directory:  ./USAFSIIN/LIS_T2
+USAFSI LIS GRIB2 security class:  U
+USAFSI LIS GRIB2 data category:   C
 USAFSI LIS GRIB2 data resolution: C0P09DEG
-USAFSI LIS GRIB2 area of data: GLOBAL
+USAFSI LIS GRIB2 area of data:    GLOBAL
 USAFSI GALWEM root directory: USAF_FORCING
 USAFSI GALWEM subdirectory: GALWEM
 USAFSI GALWEM use timestamp directories: 1
 USAFSI GALWEM nominal resolution (km): 17
 ....
+
+[[ssec-snip]]
+=== USAF SNow and Ice Product
+
+`SNIP valid date (YYYYMMDDHH):` valid date and hour (UTC) of analysis
+`SNIP netcdf data directory for SNIP:` directory for SNIP netCDF files
+`SNIP netcdf filename prefix for SNIP:` prefix used in constructing SNIP netcdf filenames
+`SNIP netcdf data directory for USAFSI:` directory for USAFSI netCDF files
+`SNIP netcdf filename prefix for USAFSI:` prefix used in constructing USAFSI netcdf filenames
+`SNIP data directory for modified SNODEP:` directory with legacy SNODEP "`modified`" data
+`SNIP data directory for unmodified SNODEP:` directory with legacy SNODEP "`unmodified`" data
+`SNIP static data directory:` directory with legacy SNODEP static data
+
+.Example _ldt.config_ entry
+....
+SNIP valid date (YYYYMMDDHH):                    2025012006
+SNIP netcdf data directory for SNIP:       ./input/snip
+SNIP netcdf filename prefix for SNIP:      SNIP
+SNIP netcdf data directory for USAFSI:     ./input/usafsi
+SNIP netcdf filename prefix for USAFSI:    USAFSI
+SNIP data directory for modified SNODEP:   ./input/snodep_modified/
+SNIP data directory for unmodified SNODEP: ./input/snodep_unmodified/
+SNIP static data directory:                ./input/static/
+....
+
+`SNIP AMSR2 snowdepth data directory:` directory with AMSR2 retrievals
+`SNIP AMSR2 shallow snow depth threshold (m):` threshold to reject AMSR2 retrieval if smaller than first guess
+
+.Example _ldt.config_ entry
+....
+SNIP AMSR2 snowdepth data directory:        ./input/AMSR2_retrievals/
+SNIP AMSR2 shallow snow depth threshold (m): 0.05
+....
+
+`SNIP VIIRS data directory:` directory with VIIRS TIFF files
+`SNIP max age of VIIRS pixels to use:` used to ignore old VIIRS data
+`SNIP min VIIRS fraction to mark point as bare ground:` fraction of no-snow VIIRS pixels in LDT grid box required to mark as "`no-snow`"
+`SNIP use VIIRS snow mask:` self-explanatory
+`SNIP default snow depth (m) when actual depth unknown:` bogus value for when snow detected but depth unknown
+
+.Example _ldt.config_ entry
+....
+SNIP VIIRS data directory:                      ./input/viirs/
+SNIP max age of VIIRS pixels to use: 3
+SNIP min VIIRS fraction to mark point as bare ground:  0.6
+SNIP min VIIRS fraction to mark point as snow: 0.4
+SNIP use VIIRS snow mask: .true.
+SNIP default snow depth (m) when actual depth unknown: 0.1
+....
+
+`SNIP GALWEM root directory:` root directory for GALWEM data
+`SNIP GALWEM subdirectory:` subdirectory for GALWEM data
+`SNIP GALWEM use timestamp directories:` option to use YYYYMMDD in constructing full GALWEM directory; 1 is yes, 0 is no
+`SNIP GALWEM nominal resolution (km):` 17 or 10 (17 currently used in operations)
+`SNIP LIS GRIB2 data directory:` directory with LIS GRIB2 2-m temperature analyses
+`SNIP LIS GRIB2 security class:` used for constructing LIS GRIB2 filename
+`SNIP LIS GRIB2 data category:` used for constructing LIS GRIB2 filename
+`SNIP LIS GRIB2 data resolution:` used for constructing LIS GRIB2 filename
+`SNIP LIS GRIB2 area of data:` used for constructing LIS GRIB2 filename
+`SNIP degribbed LIS 0.25 deg sfc temperature data directory:` directory with legacy 0.25 deg LIS ungribbed surface temperatures
+
+.Example _ldt.config_ entry
+....
+SNIP GALWEM root directory: ./input/GALWEM
+SNIP GALWEM subdirectory: GALWEM
+SNIP GALWEM use timestamp directories: 1
+SNIP GALWEM nominal resolution (km): 17
+SNIP LIS GRIB2 data directory:  ./input/LIS_T2/
+SNIP LIS GRIB2 security class:  U
+SNIP LIS GRIB2 data category:   C
+SNIP LIS GRIB2 data resolution: C0P09DEG
+SNIP LIS GRIB2 area of data:    GLOBAL
+SNIP degribbed LIS 0.25 deg sfc temperature data directory: ./input/sfctmps/
+....
+
+
+`SNIP surface obs data directory:` directory with surface snow reports
+`SNIP surface obs data format:` specifies format of surface observation files
+[cols="<,<",]
+|===
+|Value |Description
+|1 |Legacy
+|2 |WIGOS
+|===
+`SNIP maximum number of surface observations allowed:` self-explanatory
+`SNIP minimum snow depth (m) for which to print a diagnostic:` threshold for printing surface ob report
+`SNIP latitudes (deg * 100) for summer climo check:` three latitude bands used for sanity checking snow reports
+`SNIP elevations (m) for summer climo check:` four elevations used for sanity checking snow reports
+`SNIP temperature (deg K * 10) above which no snow is allowed:` used to adjust snow analysis
+`SNIP max reported temperature (deg K * 10) allowed around poles:` used to reject snow ground reports that are too warm
+`SNIP observation error variance (m^2):` error variance assigned to surface snow reports
+`SNIP background error variance (m^2):` error variance assigned to first-guess field
+`SNIP background error horizontal correlation length (m):` correlation length for spreading snow depth corrections horizontally
+`SNIP background error vertical correlation length (m):` correlation length for spreading snow depth corrections vertically
+`SNIP elevQC difference threshold (m):` threshold for sanity checking snow report elevation against LDT
+`SNIP skewed backQC snow depth threshold (m):` threshold for rejecting abnormally small snow depth reports
+
+.Example _ldt.config_ entry
+....
+SNIP surface obs data directory:                ./input/sfcobs/
+SNIP surface obs data format:                   1 # Legacy format
+SNIP maximum number of surface observations allowed: 200000
+SNIP minimum snow depth (m) for which to print a diagnostic: 0.025
+# There should be three latitudes listed below, defining three bands
+# for sanity checking snow reports in different seasons.
+# Strongly recommend 4000 3000 2000
+SNIP latitudes (deg * 100) for summer climo check: 4000 3000 2000
+# There should be four elevations listed below, defining four elevation
+# levels for sanity checking snow reports in different seasons.
+# Strongly recommend 1000 1500 1000 1000
+SNIP elevations (m) for summer climo check: 1000 1500 1000 1000
+SNIP temperature (deg K * 10) above which no snow is allowed: 2820
+SNIP max reported temperature (deg K * 10) allowed around poles: 3030
+SNIP observation error variance (m^2):  0.0006
+SNIP background error variance (m^2):   0.0010
+SNIP background error horizontal correlation length (m):  55555.
+SNIP background error vertical correlation length (m):      800.
+SNIP elevQC difference threshold (m): 400.
+SNIP skewed backQC snow depth threshold (m):  0.4
+....
+
+`SNIP Snow Climatology:` specifies snow climatology data. Acceptable values are:
+[cols="<,<",]
+|===
+|Value |Description
+
+|1 |legacy
+|2 |updated 10-km climo
+|===
+`SNIP decimal fraction adjustment of snow depth towards climo:` controls drift to climo in data void region
+`SNIP bogus climatology snow depth value (m):` bogus value for climatology if not available
+
+.Example _ldt.config_ entry
+....
+SNIP Snow Climatology:                1  # 1: legacy 2: updated 10-km climo
+SNIP decimal fraction adjustment of snow depth towards climo: 0.1
+SNIP bogus climatology snow depth value (m): 0.2
+....
+
+`SNIP source of ocean data:` specifies the source of the USAFSI ocean data.  Acceptable values are:
+[cols="<,<",]
+|===
+|Value |Description
+|ESPC-D | Earth System Prediction Capability - Deterministic
+|GOFS   | Global Ocean Forecast System
+|===
+`SNIP ESPC-D SST data directory:` directory with ESPC-D sea surface temperature netCDF files
+`SNIP ESPC-D CICE data directory:` directory with ESPC-D sea ice netCDF files
+`SNIP GOFS SST data directory:` directory with GOFS sea surface temperature netCDF files
+`SNIP GOFS CICE data directory:` directory with GOFS sea ice netCDF files
+`SNIP FNMOC SST GRIB1 data directory:` directory with legacy 0.25 deg FNMOC SST GRIB1 files (used only as emergency backup to GOFS or ESPC-D netCDF data)
+`SNIP minimum ice concentration (%) needed to set ice flag:` used when constructing binary sea ice field
+`SNIP high latitude thresholds (deg) for sea ice::` 24 latitudes, each row defining a hemisphere (NH, then SH), each column defining a month (J F M A M J J A S O N D). Used to define "`high latitudes`" in sea ice analysis.
+`SNIP low latitude thresholds (deg) for sea ice:` 24 latitudes, each row defining a hemisphere (NH, then SH), each column defining a month (J F M A M J J A S O N D). Used to define "`low latitudes`" in sea ice analysis.
+
+.Example _ldt.config_ entry
+....
+SNIP source of ocean data: "ESPC-D"
+SNIP ESPC-D SST data directory:  ./input/ESPC-D/
+SNIP ESPC-D CICE data directory: ./input/ESPC-D/
+SNIP GOFS SST data directory:   ./input/GOFS/
+SNIP GOFS CICE data directory:  ./input/GOFS/
+# Backup for when no ESPC-D or GOFS data found
+SNIP FNMOC SST GRIB1 data directory: ./input/FNMOC_SST/
+SNIP minimum ice concentration (%) needed to set ice flag: 15
+# There should 24 latitudes defined below, each row definining a
+# hemisphere (NH first row, SH second row), and each column defining a
+# month (J F M A M J J A S O N D).  These are used to define high
+# latitudes in the sea ice analysis.
+SNIP high latitude thresholds (deg) for sea ice::
+       81.0 81.0 81.0 81.0 81.0 81.0 81.0 82.0 82.0 82.0 81.0 81.0
+       90.0 90.0 78.0 78.0 68.0 68.0 67.0 67.0 66.0 66.0 68.0 70.0
+::
+# There should 24 latitudes defined below, each row definining a
+# hemisphere (NH first row, SH second row), and each column defining a
+# month (J F M A M J J A S O N D).  These are used to define low
+# latitudes in the sea ice analysis.
+SNIP low latitude thresholds (deg) for sea ice::
+       45.0 44.0 44.0 45.0 51.0 52.0 55.0 65.0 65.0 62.0 53.0 50.0
+       60.0 62.0 62.0 60.0 58.0 56.0 55.0 55.0 53.0 54.0 55.0 57.0
+::
+....
+
 
 `LIS OPT/UE output file:` name of the OPT/UE output file generated from a LIS simulation
 
@@ -5057,13 +5437,23 @@ TSSM OSSE mask data resolution (km): 1
 |1 |Apply soil temperature bias correction
 |===
 
-`SMAP_E_OPL reference Teff daily statistics file:` specifies a directory and filename of the reference effective soil temperature (Teff) daily statistics file 
+`SMAP_E_OPL reference Teff daily statistics file:` specifies a directory and filename of the reference effective soil temperature (Teff) daily statistics file
 
 `SMAP_E_OPL LIS Teff daily statistics file:` specifies a directory and filename of the LIS Teff daily statistics file
 
 `SMAP_E_OPL LIS snow directory:` specifies a directory containing LIS snow outputs
 
-`SMAP_E_OPL snow depth threshold:` specifies a snow depth threshold (unit: m). Soil moisture retrievals are not generate for grid cells with snow depth greater than the threshold. 
+`SMAP_E_OPL snow source:` specifies source of snow outputs
+
+[cols="<,<",]
+|===
+|Value |Description
+
+|1 |USAFSI
+|2 |SNIP
+|===
+
+`SMAP_E_OPL snow depth threshold:` specifies a snow depth threshold (unit: m). Soil moisture retrievals are not generate for grid cells with snow depth greater than the threshold.
 
 `SMAP_E_OPL TAU directory:` specifies a directory containing the pre-processed TAU data
 
@@ -5086,10 +5476,11 @@ SMAP_E_OPL L1B data type:                           1
 SMAP_E_OPL write L1B resampled output:              0
 SMAP_E_OPL L1B resampled output directory:          ./ARFS_RESAMPLE
 SMAP_E_OPL LIS soil temperature directory:          ../Noah39_OL
-SMAP_E_OPL apply soil temperature bias correction:  1 
+SMAP_E_OPL apply soil temperature bias correction:  1
 SMAP_E_OPL reference Teff daily statistics file:    ../geos_daily_statistics_15obs.nc
 SMAP_E_OPL LIS Teff daily statistics file:          ../noah39_daily_statistics_15obs.nc
 SMAP_E_OPL LIS snow directory:                      ../Noah39_snow
+SMAP_E_OPL snow source:                             2
 SMAP_E_OPL snow depth threshold:                    0.05
 SMAP_E_OPL TAU directory:                           ../../data/TAU_ARFS_DAILY
 SMAP_E_OPL OMEGA file:                              ../../data/PRMS_RETRIEVAL_ARFS/omega_arfs.dat
@@ -5099,6 +5490,59 @@ SMAP_E_OPL roughness file:                          ../../data/PRMS_RETRIEVAL_AR
 SMAP_E_OPL landcover file:                          ../../data/PRMS_RETRIEVAL_ARFS/SMAP_LC_ARFS.bin
 ....
 
+=== WSF OPL brightness temperature resampling
+
+This section describes the configuration options for the
+"`OPL WSF brightness temperature resampling`" running mode, which resamples
+raw WSF-M (Weather Satellite Follow-on) Level-1 SDR brightness temperature files to the
+10-km global model grid. One LDT instance is invoked per hour; the
+`wsf_opl.py` pipeline script populates the time-varying fields automatically
+from a template configuration file.
+
+`WSF valid date (YYYYMMDDHH):` specifies the valid date and hour (UTC) of the
+WSF-M SDR granule to process.
+
+.Example _ldt.config_ entry
+....
+WSF valid date (YYYYMMDDHH):   2025060100
+....
+
+`WSF input directory:` specifies the directory containing the raw WSF-M SDR
+NetCDF files for the date to be processed. The pipeline substitutes this
+per-hour from the source archive.
+
+.Example _ldt.config_ entry
+....
+WSF input directory:   /path/to/WSF/raw/202506
+....
+
+`WSF output directory:` specifies the directory where the resampled hourly
+output file (`WSF_SDR_resampled_<YYYYMMDD>_t<HH>.nc`) will be written.
+
+.Example _ldt.config_ entry
+....
+WSF output directory:   /path/to/WSF_TB_resampled_hourly/202506
+....
+
+`WSF filelist suffix number:` specifies a unique integer suffix appended to
+the internal WSF filelist to prevent conflicts when multiple LDT jobs run
+concurrently in the same working directory. Increment this value for each
+parallel job.
+
+.Example _ldt.config_ entry
+....
+WSF filelist suffix number:   1
+....
+
+.Full example _ldt.config_ block for WSF OPL resampling
+....
+LDT running mode:              "OPL WSF brightness temperature resampling"
+
+WSF valid date (YYYYMMDDHH):            2025060100
+WSF input directory:                    /path/to/WSF/raw/202506
+WSF output directory:                   /path/to/WSF_TB_resampled_hourly/202506
+WSF filelist suffix number:             1
+....
 
 
 

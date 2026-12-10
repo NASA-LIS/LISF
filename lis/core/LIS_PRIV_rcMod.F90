@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -615,6 +615,7 @@ module LIS_PRIV_rcMod
 !  14 Oct 2003; Sujay Kumar; Removed LSM specific variables. 
 !  19 Jan 2007; Chuck Alonge; Added Flag to output parameters
 !  17 Jan 2011: David Mocko, added max/min greenness & slope type
+!   4 Feb 2022: Sarith Mahanama; Removed irrigation specific variables
 !  02 May 2023: Sujay Kumar; Add lat/lon dimension variable
 !
 !EOP
@@ -790,6 +791,7 @@ module LIS_PRIV_rcMod
      integer                :: wetlandclass
      integer                :: glacierclass
      integer                :: cropclass
+     integer                :: ricecrop
      integer                :: laiflag  
      integer                :: saiflag       
      character(len=LIS_CONST_PATH_LEN), allocatable :: mfile(:)  
@@ -841,7 +843,6 @@ module LIS_PRIV_rcMod
      character*50           :: startcode
      integer                :: plevel
      character(len=LIS_CONST_PATH_LEN) :: odir
-!     character*100          :: dfile      
      character(len=LIS_CONST_PATH_LEN) :: dfile      
      integer                :: sdoy        
      integer                :: sss         
@@ -893,7 +894,7 @@ module LIS_PRIV_rcMod
      character*50, allocatable  :: daalg(:)
      
      integer, allocatable       :: useANNinDA(:)
-     character*100, allocatable :: ANNdaFile(:)
+     character(len=LIS_CONST_PATH_LEN), allocatable :: ANNdaFile(:)
 
      character*50, allocatable  :: biasalg(:)
      character*50, allocatable  :: biasrst(:)
@@ -939,7 +940,7 @@ module LIS_PRIV_rcMod
      character*20           :: distribution_class
      character*20           :: data_category
      character*20           :: area_of_data
-     character*255          :: lis_config_file='lis.config'
+     character(len=LIS_CONST_PATH_LEN) :: lis_config_file='lis.config'
      character*100          :: institution = 'NASA GSFC'
 !RTM related variables
      character*50           :: rtm
@@ -951,17 +952,9 @@ module LIS_PRIV_rcMod
      character*50           :: runoffdatasource
 
      character*50           :: irrigation_type
-     real                   :: irrigation_thresh !BZ
-     integer                :: irrigation_mxsoildpth
 
      integer                :: forecastMode
      logical                :: zterp_correction
-
-     real                   :: irrigation_GVFparam1   !WN
-     real                   :: irrigation_GVFparam2   !WN
-     integer                :: irrigation_dveg        !WN
-     integer                :: irrigation_SourcePartition  !WN
-     integer                :: irrigation_GWabstraction !JE 
 
      logical, allocatable       :: LSM_DAinst_valid(:)
      logical, allocatable       :: Routing_DAinst_valid(:)

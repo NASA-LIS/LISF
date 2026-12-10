@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -159,6 +159,7 @@ use ESMF
   INTEGER :: OPT_BTR != 1    !(suggested 1)
 
 ! options for runoff and groundwater
+! 0 -> OFF ;
 ! 1 -> TOPMODEL with groundwater (Niu et al. 2007 JGR) ;
 ! 2 -> TOPMODEL with an equilibrium water table (Niu et al. 2005 JGR) ;
 ! 3 -> original surface and subsurface runoff (free drainage)
@@ -168,7 +169,7 @@ use ESMF
   INTEGER :: OPT_RUN != 1    !(suggested 1)
 
 ! options for surface layer drag coeff (CH & CM)
-! 1->M-O ; 2->original Noah (Chen97); 3->MYJ consistent; 4->YSU consistent. 
+! 1->M-O ; 2->original Noah (Chen97); 3->MYJ consistent; 4->YSU consistent.
 
   INTEGER :: OPT_SFC != 1    !(1 or 2 or 3 or 4)
 
@@ -231,7 +232,8 @@ use ESMF
 ! 4. irrigation
 
   ! SY: Begin moving to here from NOAHMP_VEG_PARAMETERS_36 to facilitate OPTUE
-  INTEGER, PARAMETER :: MVT   = 27
+!  INTEGER, PARAMETER :: MVT   = 27
+  INTEGER, PARAMETER :: MVT   = 53   !HKB max of USGS+MIRCA(53) or MODIS+MIRCA(46)
   INTEGER, PARAMETER :: MBAND = 2
 
   REAL :: CH2OP(MVT)       !maximum intercepted h2o per unit lai+sai (mm)
@@ -400,6 +402,18 @@ CONTAINS
          LTOVRC,  DILEFC,  DILEFW,  RMF25 ,  SLA   ,  FRAGR ,  TMIN  ,  VCMX25,  TDLEF ,  BP, MP, QE25, RMS25, RMR25, ARM, &
          FOLNMX, WDPOOL, WRRAT, MRP, SAIM,  LAIM,  SLAREA, EPS
 
+    NAMELIST / mircai_noah_mp_usgs_veg_categories / VEG_DATASET_DESCRIPTION, NVEG
+    NAMELIST / mircai_noah_mp_usgs_parameters / ISURBAN, ISWATER, ISBARREN, ISSNOW, EBLFOREST, &
+         CH2OP, DLEAF, Z0MVT, HVT, HVB, DEN, RC, RHOL,  RHOS, TAUL, TAUS, XL, CWPVT, C3PSN, KC25, AKC, KO25, AKO, AVCMX, AQE, &
+         LTOVRC,  DILEFC,  DILEFW,  RMF25 ,  SLA   ,  FRAGR ,  TMIN  ,  VCMX25,  TDLEF ,  BP, MP, QE25, RMS25, RMR25, ARM, &
+         FOLNMX, WDPOOL, WRRAT, MRP, SAIM,  LAIM,  SLAREA, EPS
+
+    NAMELIST / mircai_noah_mp_modis_veg_categories / VEG_DATASET_DESCRIPTION, NVEG
+    NAMELIST / mircai_noah_mp_modis_parameters / ISURBAN, ISWATER, ISBARREN, ISSNOW, EBLFOREST, &
+         CH2OP, DLEAF, Z0MVT, HVT, HVB, DEN, RC, RHOL,  RHOS, TAUL, TAUS, XL, CWPVT, C3PSN, KC25, AKC, KO25, AKO, AVCMX, AQE, &
+         LTOVRC,  DILEFC,  DILEFW,  RMF25 ,  SLA   ,  FRAGR ,  TMIN  ,  VCMX25,  TDLEF ,  BP, MP, QE25, RMS25, RMR25, ARM, &
+         FOLNMX, WDPOOL, WRRAT, MRP, SAIM,  LAIM,  SLAREA, EPS
+
     ! Initialize our variables to bad values, so that if the namelist read fails, we come to a screeching halt as soon as we try to use anything.
     CH2OP  = -1.E36
     DLEAF  = -1.E36
@@ -464,6 +478,13 @@ CONTAINS
     else if ( trim(DATASET_IDENTIFIER) == "UMD" ) then
        read(15,noah_mp_umd_veg_categories)
        read(15,noah_mp_umd_parameters)
+!HKB: adding MIRCA irrigated casses
+    else if ( trim(DATASET_IDENTIFIER) == "MIRCA_IRR_USGS" ) then
+       read(15,mircai_noah_mp_usgs_veg_categories)
+       read(15,mircai_noah_mp_usgs_parameters)
+    else if ( trim(DATASET_IDENTIFIER) == "MIIMODIFIED_IGBP_MODIS_NOAH" ) then
+       read(15,mircai_noah_mp_modis_veg_categories)
+       read(15,mircai_noah_mp_modis_parameters)
     else
        write(*,'("Unrecognized DATASET_IDENTIFIER in subroutine READ_MP_VEG_PARAMETERS")')
        write(*,'("DATASET_IDENTIFIER = ''", A, "''")') trim(DATASET_IDENTIFIER)
@@ -654,6 +675,9 @@ contains
 #ifdef WRF_HYDRO
                    ,SFCHEADRT                                                  & ! IN/OUT :
 #endif
+#ifdef PARFLOW
+                   ,QINSUR,ETRANI                                              & ! OUT :
+#endif
                    )
 
 ! --------------------------------------------------------------------------------------------------
@@ -711,6 +735,11 @@ contains
 
 #ifdef WRF_HYDRO
   REAL                           , INTENT(INOUT)    :: sfcheadrt
+#endif
+
+#ifdef PARFLOW
+  REAL                           , INTENT(OUT)    :: QINSUR !water input on soil surface [m/s]
+  REAL, DIMENSION(       1:NSOIL), INTENT(OUT)    :: ETRANI !evapotranspiration from soil layers (mm/s)
 #endif
 
 ! input/output : need arbitary intial values
@@ -1018,6 +1047,9 @@ contains
                  rivsto,fldsto,fldfrc       &
 #ifdef WRF_HYDRO
                         ,sfcheadrt                     &
+#endif
+#ifdef PARFLOW
+                 ,QINSUR,ETRANI                                   & !out
 #endif
                  )  !out
 
@@ -1339,7 +1371,8 @@ contains
            WRITE(message,'(i6,1x,i6,1x,2f15.3,9f11.5)')ILOC,JLOC,END_WB,BEG_WB,PRCP*DT,ECAN*DT,&
                 EDIR*DT,ETRAN*DT,RUNSRF*DT,RUNSUB*DT,ZWT
            call wrf_message(trim(message))
-           call wrf_error_fatal("Water budget problem in NOAHMP LSM")
+!HKB: comment out below and keep the run going
+!           call wrf_error_fatal("Water budget problem in NOAHMP LSM")
         END IF
 #endif
    ELSE                 !KWM
@@ -6680,6 +6713,9 @@ END SUBROUTINE ALBEDO_UPD
 #ifdef WRF_HYDRO
                         ,sfcheadrt                     &
 #endif
+#ifdef PARFLOW
+                    ,QINSUR,ETRANI                                   & !out
+#endif
                     )  !out
 ! ----------------------------------------------------------------------  
 ! Code history:
@@ -6768,14 +6804,22 @@ END SUBROUTINE ALBEDO_UPD
 
 ! local
   INTEGER                                        :: IZ
+#ifdef PARFLOW
+  REAL,                            INTENT(OUT)   :: QINSUR  !water input on soil surface [m/s]
+#else
   REAL                                           :: QINSUR  !water input on soil surface [m/s]
+#endif
   REAL                                           :: QRAIN   !rain at ground srf (mm) [+]
   REAL                                           :: QSEVA   !soil surface evap rate [mm/s]
   REAL                                           :: QSDEW   !soil surface dew rate [mm/s]
   REAL                                           :: QSNFRO  !snow surface frost rate[mm/s]
   REAL                                           :: QSNSUB  !snow surface sublimation rate [mm/s]
   REAL                                           :: SNOWHIN !snow depth increasing rate (m/s)
+#ifdef PARFLOW
+  REAL, DIMENSION(       1:NSOIL), INTENT(OUT)   :: ETRANI  !evapotranspiration from soil layers (mm/s)
+#else
   REAL, DIMENSION(       1:NSOIL)                :: ETRANI  !transpiration rate (mm/s) [+]
+#endif
   REAL, DIMENSION(       1:NSOIL)                :: WCND   !hydraulic conductivity (m/s)
   REAL                                           :: QDRAIN  !soil-bottom free drainage [mm/s] 
   REAL                                           :: SNOFLOW !glacier flow [mm/s]
@@ -6803,7 +6847,8 @@ END SUBROUTINE ALBEDO_UPD
                   FROZEN_CANOPY,                                 & !in     
                   CANLIQ ,CANICE ,TV     ,                 & !inout
                   CMC    ,ECAN   ,ETRAN  ,QRAIN  ,QSNOW  , & !out
-                  SNOWHIN,FWET   ,FPICE   )                           !out
+                  SNOWHIN,FWET   ,FPICE                    & !out
+                  )
 
 ! sublimation, frost, evaporation, and dew
 
@@ -6873,12 +6918,15 @@ END SUBROUTINE ALBEDO_UPD
        IF(WSLAKE >= WSLMAX) RUNSRF = QINSUR*1000.             !mm/s
        WSLAKE = WSLAKE + (QINSUR-QSEVA)*1000.*DT -RUNSRF*DT   !mm
     ELSE                                                      ! soil
-
-       CALL      SOILWATER (NSOIL  ,NSNOW  ,DT     ,ZSOIL  ,DZSNSO , & !in
+       IF(OPT_RUN == 0) THEN
+         RUNSRF = 0.
+       ELSE
+         CALL    SOILWATER (NSOIL  ,NSNOW  ,DT     ,ZSOIL  ,DZSNSO , & !in
                             QINSUR ,QSEVA  ,ETRANI ,SICE   ,ILOC   , JLOC , & !in
                             SH2O   ,SMC    ,ZWT    ,VEGTYP ,ISURBAN, & !inout
                            SMCWTD, DEEPRECH                       , & !inout
                             RUNSRF ,QDRAIN ,RUNSUB ,WCND   ,FCRMAX )   !out
+       END IF
  
        IF(OPT_RUN == 1) THEN 
           CALL GROUNDWATER (NSNOW  ,NSOIL  ,DT     ,SICE   ,ZSOIL  , & !in

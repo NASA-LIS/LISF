@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -24,10 +24,11 @@
 !   10/29/19: David Mocko; Added RELSMC to output, and an option
 !                          for different units for Qs/Qsb/Albedo
 !   03/09/22: David Mocko: Fixed "input LAI" for dynamic vegetation options 7/8/9
+!   06/26/26: Hiroko Beaudoing: added irrigation scheme of Rodell et al 2026
 !
 ! !INTERFACE:
 subroutine NoahMP401_main(n)
-! !USES:
+  ! !USES:
     use LIS_coreMod
     use LIS_histDataMod
     use LIS_timeMgrMod, only : LIS_isAlarmRinging
@@ -36,6 +37,8 @@ subroutine NoahMP401_main(n)
     use LIS_logMod, only     : LIS_logunit, LIS_endrun
     use LIS_FORC_AttributesMod
     use NoahMP401_lsmMod
+    use LIS_irrigationMod, only: LIS_irrig_state
+    use IRRIGATION_MODULE
     use module_sf_noahmp_groundwater_401, only : WTABLE_mmf_noahmp
 
     implicit none
@@ -228,6 +231,7 @@ subroutine NoahMP401_main(n)
     real                 :: tmp_tr                 ! transpiration [ to atm] [W/m2]
     real                 :: tmp_evc                ! canopy evaporation heat [to atm] [W/m2]
     real                 :: tmp_fgev_pet, tmp_fcev_pet,tmp_fctr_pet
+    real                 :: tmp_potevap
     real                 :: tmp_chleaf             ! leaf exchange coefficient [-]
     real                 :: tmp_chuc               ! under canopy exchange coefficient [-]
     real                 :: tmp_chv2               ! veg 2m exchange coefficient [-]
@@ -242,10 +246,14 @@ subroutine NoahMP401_main(n)
     real                 :: TWS_out                ! terrestrial water storage [mm]
     ! Code added by David Mocko 04/25/2019
     real                 :: startsm, startswe, startint, startgw, endsm
-   
+
     real, dimension(1,1) :: tmp_sfcheadrt          ! extra input  for WRF-HYDRO [m]
     real, dimension(1,1) :: tmp_infxs1rt           ! extra output for WRF-HYDRO [m]
     real, dimension(1,1) :: tmp_soldrain1rt        ! extra output for WRF-HYDRO [m]
+#ifdef PARFLOW
+    real                 :: tmp_qinsur             ! water input on soil surface [m/s]
+    real,allocatable     :: tmp_etrani(:)          ! evapotranspiration from soil layers [mm s-1]
+#endif
 
     ! TML: Debugging term to print model variables if set to 1.
     integer                 :: tmp_printdebug              ! print model output if true
@@ -259,6 +267,10 @@ subroutine NoahMP401_main(n)
     real :: tmp_q2sat, tmp_es
     character*3 :: fnest
     REAL, PARAMETER:: LVH2O = 2.501000E+6 ! Latent heat for evapo for water  
+
+    ! irrigation variables
+    type(irrigation_model) :: IM
+    integer                :: croptype
 
     !!!! MMF scheme 
     integer :: min_row, max_row, min_col, max_col, nsoil
@@ -304,11 +316,6 @@ subroutine NoahMP401_main(n)
     real                        ::  xice_threshold
     integer                     ::  isice
     
-
-    ! used to be parameters but set to constant number
-
-
-
     allocate( tmp_sldpth( NOAHMP401_struc(n)%nsoil ) )
     allocate( tmp_shdfac_monthly( 12 ) )
     allocate( tmp_soilcomp( 8 ) )
@@ -322,6 +329,9 @@ subroutine NoahMP401_main(n)
     allocate( tmp_snowliq( NOAHMP401_struc(n)%nsnow ) )
     allocate( tmp_smoiseq( NOAHMP401_struc(n)%nsoil ) )
     allocate( tmp_gecros_state( 60 ) )
+#ifdef PARFLOW
+    allocate( tmp_etrani( NOAHMP401_struc(n)%nsoil ) )
+#endif
 
     ! check NoahMP401 alarm. If alarm is ring, run model.
 
@@ -329,6 +339,15 @@ subroutine NoahMP401_main(n)
     alarmCheck = LIS_isAlarmRinging(LIS_rc, "NoahMP401 model alarm "//trim(fnest))
 
     if (alarmCheck) Then
+
+        ! HKB -- Get irrigation state variables.
+        !     -- Sprinkler needs to subract irrigation from precip before output
+        !     -- Concurrent includes Paddy for recycling runoff
+        if (LIS_rc%irrigation_type .eq. "Sprinkler" .or. &
+            LIS_rc%irrigation_type .eq. "Concurrent" ) then
+          call IM%get_irrigstate (n, LIS_irrig_state(n))
+        endif   ! irrigation
+
         do t = 1, LIS_rc%npatch(n, LIS_rc%lsm_index)
             dt = LIS_rc%ts
             row = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%row
@@ -630,7 +649,10 @@ subroutine NoahMP401_main(n)
             tmp_grain           = NOAHMP401_struc(n)%noahmp401(t)%grain
             tmp_gdd             = NOAHMP401_struc(n)%noahmp401(t)%gdd
             tmp_pgs             = NOAHMP401_struc(n)%noahmp401(t)%pgs
-            tmp_sfcheadrt       = NoahMP401_struc(n)%noahmp401(t)%sfcheadrt
+            tmp_sfcheadrt(1,1)  = NoahMP401_struc(n)%noahmp401(t)%sfcheadrt
+#ifdef PARFLOW
+            tmp_etrani(:)       = 0
+#endif
 
 ! Calculate water storages at start of timestep
             startsm = 0.0
@@ -817,8 +839,13 @@ subroutine NoahMP401_main(n)
                                    NOAHMP401_struc(n)%noahmp401(t)%param, & ! out   - relative soil moisture [-]
                                    tmp_sfcheadrt         , & 
                                    tmp_infxs1rt          , &
-                                   tmp_soldrain1rt    , &  !) ! out   - extra output for WRF-HYDRO [m]
-                                   tmp_printdebug               ) ! TML: Added debug print statement
+                                   tmp_soldrain1rt         & ! out   - extra output for WRF-HYDRO [m]
+                                   ,tmp_printdebug         & ! TML: Added debug print statement
+#ifdef PARFLOW
+                                   ,tmp_qinsur             & ! out  - water input on soil surface [m/s]
+                                   ,tmp_etrani             & ! out  - evapotranspiration from soil layers [mm s-1]
+#endif
+                                   )
 
             ! save state variables from local variables to global variables
             NOAHMP401_struc(n)%noahmp401(t)%sfcrunoff       = tmp_sfcrunoff
@@ -938,6 +965,13 @@ subroutine NoahMP401_main(n)
             noahmp401_struc(n)%noahmp401(t)%relsmc(:)  = tmp_relsmc(:)
             NOAHMP401_struc(n)%noahmp401(t)%infxs1rt  = tmp_infxs1rt(1,1)
             NOAHMP401_struc(n)%noahmp401(t)%soldrain1rt  = tmp_soldrain1rt(1,1)
+#ifdef PARFLOW
+            NOAHMP401_struc(n)%noahmp401(t)%wtrflx(1)    = (tmp_qinsur*1000.0) &
+              - ((tmp_edir + tmp_etrani(1)))
+            do i=2, NOAHMP401_struc(n)%nsoil
+              NOAHMP401_struc(n)%noahmp401(t)%wtrflx(i)  = - (tmp_etrani(i))
+            enddo
+#endif
 
             ! EMK Update RHMin for 557WW
             if (tmp_tair .lt. &
@@ -949,6 +983,67 @@ subroutine NoahMP401_main(n)
                tmp_q2sat = 0.622*tmp_es/(tmp_psurf-(1.-0.622)*tmp_es)
                noahmp401_struc(n)%noahmp401(t)%rhmin = tmp_qair / tmp_q2sat
             endif
+
+           ! Sprinkler Irrigation added water needs to be removed - HKB
+           ! Paddy Irrigation recycle runoff QRI
+           if (LIS_rc%irrigation_type .eq. "Sprinkler" .or. &
+               LIS_rc%irrigation_type .eq. "Concurrent" ) then
+               ! Save total runoff before QRI for all tiles in mm/s as in qs+qsb
+               IM%totR(t) =   NOAHMP401_struc(n)%noahmp401(t)%runsf+ &
+                              NOAHMP401_struc(n)%noahmp401(t)%runsb
+
+               if ( IM%irrigType(t) .eq. 1 ) then  ! Sprinkler
+               ! Compute wchange before removing irrigRate from precip - HKB
+                tmp_prcp = tmp_prcp - IM%irrigRate(t)
+                IM%recR(t) = 0.0
+                IM%outR(t) = 0.0
+               !-- Runoff Recycling Irrigation start
+               else if ( IM%irrigType(t) .eq. 3 ) then  ! Flood
+               croptype = tmp_vegetype - (LIS_rc%nsurfacetypes - LIS_rc%numbercrops)   ! crop index 1-26; ricecrop = 3 for MIRCA
+                if ( croptype .eq. LIS_rc%ricecrop ) then !paddy
+!! -- Preprocess without QRI for computing Qs and Qsb with irrigation (max)
+!! -- set QRI to negative for no qri -- do nothing
+!!                IM%irrigQRI(t) = -10.    ! noqri
+                  if ( IM%cropgs(t) .gt. 0 ) then  ! rice growing season
+                    if ( IM%irrigQRI(t) .gt. 0 ) then  ! do not adjust if QRI is negative
+                      IM%recR(t) = min(IM%irrigQRI(t)*IM%totR(t),IM%irrigRate(t))
+                      IM%outR(t) = IM%totR(t) - IM%recR(t)
+                       if ( IM%outR(t) .lt. 0 ) then
+                        write(LIS_logunit,*) " Negative ourR ...Stopping program ...",t
+                        call LIS_endrun()
+                       end if
+                      IM%irrigAppRate(t) = IM%irrigRate(t) - IM%recR(t)
+                       if ( IM%irrigAppRate(t) .lt. 0 ) then
+                        IM%irrigAppRate(t) = 0.0
+                        write(LIS_logunit,*) " Negative newI ...Stopping program ...",t
+                        call LIS_endrun()
+                       end if
+                      ! baseflow in m/s, outR & totR in mm/s
+                      if ( IM%totR(t) .ne. 0 ) then   ! handle invalid
+                       NOAHMP401_struc(n)%noahmp401(t)%runsb = NOAHMP401_struc(n)%noahmp401(t)%runsb *(IM%outR(t)/IM%totR(t))
+                       NOAHMP401_struc(n)%noahmp401(t)%runsf = NOAHMP401_struc(n)%noahmp401(t)%runsf *(IM%outR(t)/IM%totR(t))
+                      endif
+
+                    else
+                     IM%irrigAppRate(t) = IM%irrigRate(t)
+                     IM%recR(t) = 0.0
+                     IM%outR(t) = IM%totR(t)
+                    endif     ! QRI negative
+
+                  else ! not in growing season
+                    IM%irrigAppRate(t) = IM%irrigRate(t)   ! should be zero
+                    IM%recR(t) = 0.0
+                    IM%outR(t) = IM%totR(t)
+                  endif    ! growing season
+                endif   ! paddy
+
+               else    ! Drip
+               ! Compute wchange after adjusted surface runoff & baseflow - HKB
+                IM%recR(t) = 0.0
+                IM%outR(t) = 0.0
+               endif    ! Flood
+               !-- Runoff Recycling Irrigation end
+            endif   ! irrigation
         enddo ! end of tile (t) loop, for Noah-MP physics 
         
         !!! MMF scheme, SW 
@@ -1204,8 +1299,7 @@ subroutine NoahMP401_main(n)
             deallocate(      qrf)
             deallocate(  qspring)
         endif ! if run MMF 
-        
-       
+
         ! write output 
         do t = 1, LIS_rc%npatch(n, LIS_rc%lsm_index)
 
@@ -1617,11 +1711,22 @@ subroutine NoahMP401_main(n)
             call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_EVAP, value = NOAHMP401_struc(n)%noahmp401(t)%qfx, &
                                               vlevel=1, unit="kg m-2 s-1", direction="UP", surface_type = LIS_rc%lsm_index)
             !PET
+            !EMK...Calculate Potential Evapotranspiration, accounting for
+            !missing data
+            if (tmp_fgev_pet == -9999 .or. tmp_fcev_pet == -9999 .or. &
+                 tmp_fctr_pet == -9999) then
+               tmp_potevap = -9999
+            else
+               tmp_potevap = tmp_fgev_pet + tmp_fcev_pet + tmp_fctr_pet
+            end if
             call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_POTEVAP, &
-                 value=(tmp_fgev_pet+tmp_fcev_pet+tmp_fctr_pet), vlevel=1,unit="W m-2",&
-                  direction="UP",surface_type=LIS_rc%lsm_index)
+                 value=(tmp_potevap), vlevel=1,unit="W m-2",&
+                 direction="UP",surface_type=LIS_rc%lsm_index)
+            if (tmp_potevap .ne. -9999) then
+               tmp_potevap = tmp_potevap / LVH2O
+            end if
             call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_POTEVAP, &
-                 value=(tmp_fgev_pet+tmp_fcev_pet+tmp_fctr_pet)/LVH2O, vlevel=1,unit="kg m-2 s-1",&
+                 value=(tmp_potevap), vlevel=1,unit="kg m-2 s-1",&
                   direction="UP",surface_type=LIS_rc%lsm_index)
 
             ![ 89] output variable: rainf (unit=kg/m2). ***  precipitation rate
@@ -1757,6 +1862,21 @@ subroutine NoahMP401_main(n)
                        value=tempval,unit='%',direction="-",surface_type=LIS_rc%lsm_index)
             enddo
 
+#ifdef PARFLOW
+            ! output variable: qinsur (unit=kg/m2). ***  water input on soil surface
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QINSUR, value = (tmp_qinsur*1000.0), &
+                                              vlevel=1, unit="kg m-2 s-1", direction="DN", surface_type = LIS_rc%lsm_index)
+
+            ! output variable: etrani (unit=kg/m2). ***  evapotranspiration from soil layers
+            ! output variable: wtrflx (unit=kg/m2). ***  total water flux
+            do i=1, NOAHMP401_struc(n)%nsoil
+                call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_ETRANI, value = tmp_etrani(i), &
+                                              vlevel=i, unit="kg m-2 s-1", direction="UP", surface_type = LIS_rc%lsm_index)
+                call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_WTRFLX, value = NOAHMP401_struc(n)%noahmp401(t)%wtrflx(i), &
+                                              vlevel=i, unit="kg m-2 s-1", direction="DN", surface_type = LIS_rc%lsm_index)
+            end do
+
+#endif
             ! reset forcing variables to zeros
             NOAHMP401_struc(n)%noahmp401(t)%tair = 0.0
             NOAHMP401_struc(n)%noahmp401(t)%psurf = 0.0
@@ -1785,6 +1905,9 @@ subroutine NoahMP401_main(n)
     deallocate( tmp_snowliq )
     deallocate( tmp_smoiseq )
     deallocate( tmp_gecros_state )
+#ifdef PARFLOW
+    deallocate( tmp_etrani )
+#endif
 
     ! EMK...See if noahmp401_struc(n)%noahmp401(t)%tair_agl_min needs to be 
     ! reset for calculating RHMin.  

@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -66,10 +66,13 @@ module LDT_PRIV_rcMod
      character*50           :: lakemodel
      character*50           :: routingmodel
      logical                :: inc_water_pts
-     real,          allocatable :: gridcell_water_frac(:)
-     real,          allocatable :: gridcell_glacier_frac(:)
-   ! LSM/Crop-specific entries:
-     logical,       allocatable :: assimcropinfo(:)
+     real,      allocatable :: gridcell_water_frac(:)
+     real,      allocatable :: gridcell_glacier_frac(:)
+
+! -- LSM/Crop-specific entries:
+     logical,   allocatable :: assimcropinfo(:)         ! Incorporate crop information
+     character*20, allocatable :: crop_classification(:)   ! Crop classification scheme
+     integer, allocatable   :: numcrop(:)               ! Number crop types
 
 ! -- Forcing input parameters:
      integer                :: nf
@@ -114,7 +117,6 @@ module LDT_PRIV_rcMod
 
 ! -- Tile parameters:
      integer                :: nt             ! Number veg types (to be removed)
-     integer, allocatable   :: numcrop(:)     ! Number crop types 
 
      integer, allocatable   :: surface_maxt(:)
      real, allocatable      :: surface_minp(:) 
@@ -356,8 +358,8 @@ module LDT_PRIV_rcMod
      integer                :: cdf_nbins
      integer                :: cdf_ntimes
      integer                :: group_cdfs
-     character*50           :: group_cdfs_attrib_file
-     character*50           :: group_cdfs_strat_file
+     character(len=LDT_CONST_PATH_LEN) :: group_cdfs_attrib_file
+     character(len=LDT_CONST_PATH_LEN) :: group_cdfs_strat_file
      real                   :: group_cdfs_min
      real                   :: group_cdfs_max
      integer                :: group_cdfs_nbins
@@ -366,7 +368,7 @@ module LDT_PRIV_rcMod
      integer                :: strat_cdfs
      integer                :: write_strat_cdfs
      character*50           :: strat_src
-     character*50           :: strat_file
+     character(len=LDT_CONST_PATH_LEN) :: strat_file
      !character*50           :: strat_cdfs_attrib_file
      integer                :: strat_cdfs_nbins
      integer                :: stratified_cdfs_nbins
@@ -406,8 +408,8 @@ module LDT_PRIV_rcMod
      character*100          :: rstsource
      character*50           :: ensrstmode
      character*50           :: ensrstsampling
-     character*140          :: inputrst
-     character*140          :: outputrst
+     character(len=LDT_CONST_PATH_LEN) :: inputrst
+     character(len=LDT_CONST_PATH_LEN) :: outputrst
      integer                :: nens_in
      integer                :: nens_out
 

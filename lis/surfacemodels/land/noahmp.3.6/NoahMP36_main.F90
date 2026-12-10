@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -20,10 +20,12 @@
 !
 !   9/4/14: Shugong Wang; initial implementation for NoahMP36 with LIS-7
 !   2/7/18: Soni Yatheendradas; code added for OPTUE to work
+!   2/11/26:Hiroko Beaudoing; added irrigation scheme of Rodell et al 2026
 !
 ! !INTERFACE:
 subroutine NoahMP36_main(n)
 ! !USES:
+    use LIS_constantsMod, only: LIS_CONST_PATH_LEN
     use LIS_coreMod
     use LIS_histDataMod
     use LIS_timeMgrMod, only : LIS_isAlarmRinging
@@ -34,6 +36,8 @@ subroutine NoahMP36_main(n)
    !use other modules
     use ESMF
     use LIS_routingMod, only : LIS_runoff_state
+    use LIS_irrigationMod, only: LIS_irrig_state
+    use IRRIGATION_MODULE
   
     implicit none
 ! !ARGUMENTS:
@@ -60,10 +64,10 @@ subroutine NoahMP36_main(n)
 !EOP
 
 ! define variables for NoahMP36
-    character(len=256)   :: tmp_landuse_tbl_name   ! Noah model landuse parameter table [-]
-    character(len=256)   :: tmp_soil_tbl_name      ! Noah model soil parameter table [-]
-    character(len=256)   :: tmp_gen_tbl_name       ! Noah model general parameter table [-]
-    character(len=256)   :: tmp_noahmp_tbl_name    ! NoahMP parameter table [-]
+    character(len=LIS_CONST_PATH_LEN) :: tmp_landuse_tbl_name   ! Noah model landuse parameter table [-]
+    character(len=LIS_CONST_PATH_LEN) :: tmp_soil_tbl_name      ! Noah model soil parameter table [-]
+    character(len=LIS_CONST_PATH_LEN) :: tmp_gen_tbl_name       ! Noah model general parameter table [-]
+    character(len=LIS_CONST_PATH_LEN) :: tmp_noahmp_tbl_name    ! NoahMP parameter table [-]
     character(len=256)   :: tmp_landuse_scheme_name ! landuse classification scheme [-]
     character(len=256)   :: tmp_soil_scheme_name   ! soil classification scheme [-]
     integer              :: tmp_dveg_opt           ! vegetation model [-]
@@ -217,6 +221,10 @@ subroutine NoahMP36_main(n)
     ! Code added by Chandana Gangodagamage on 02/25/2019
     real                 :: tmp_infxs1rt           ! variable for LISHydro coupling [mm]
     real                 :: tmp_soldrain1rt        ! variable for LISHydro coupling [mm]
+#ifdef PARFLOW
+    real                 :: tmp_qinsur             ! water input on soil surface [m/s]
+    real,allocatable     :: tmp_etrani(:)          ! evapotranspiration from soil layers [mm s-1]
+#endif
     
     ! SY: Begin for enabling OPTUE
     ! SY: Begin corresponding to REDPRM
@@ -321,6 +329,10 @@ subroutine NoahMP36_main(n)
 
     integer            :: tid
 
+! HKB (2/11/26) --irrigation variables
+    type(irrigation_model) :: IM
+    integer                :: croptype
+
     allocate( tmp_sldpth( NOAHMP36_struc(n)%nsoil ) )
     allocate( tmp_shdfac_monthly( 12 ) )
     allocate( tmp_smceq( NOAHMP36_struc(n)%nsoil ) )
@@ -330,10 +342,21 @@ subroutine NoahMP36_main(n)
     allocate( tmp_zss( NOAHMP36_struc(n)%nsoil+NOAHMP36_struc(n)%nsnow) )
     allocate( tmp_snowice( NOAHMP36_struc(n)%nsnow ) )
     allocate( tmp_snowliq( NOAHMP36_struc(n)%nsnow ) )
+#ifdef PARFLOW
+    allocate( tmp_etrani( NOAHMP36_struc(n)%nsoil ) )
+#endif
     
     ! check NoahMP36 alarm. If alarm is ring, run model. 
     alarmCheck = LIS_isAlarmRinging(LIS_rc, "NoahMP36 model alarm")
     if (alarmCheck) Then
+
+       ! HKB -- Get irrigation state variables.
+       !     -- Sprinkler needs to subract irrigation from precip before output
+       !     -- Concurrent includes Paddy for recycling runoff
+       if (LIS_rc%irrigation_type .eq. "Sprinkler" .or. &
+           LIS_rc%irrigation_type .eq. "Concurrent" ) then
+         call IM%get_irrigstate (n, LIS_irrig_state(n))
+       endif   ! irrigation
 
        do t = 1, LIS_rc%npatch(n, LIS_rc%lsm_index)
           dt = LIS_rc%ts
@@ -610,6 +633,9 @@ subroutine NoahMP36_main(n)
 #ifdef WRF_HYDRO
             tmp_sfcheadrt   = NoahMP36_struc(n)%noahmp36(t)%sfcheadrt
 #endif
+#ifdef PARFLOW
+            tmp_etrani(:)   = 0
+#endif
             ! SY: End corresponding to read_mp_veg_parameters
             ! SY: End for enabling OPTUE: get calibratable parameters
             call noahmp_driver_36(LIS_localPet, t,tmp_landuse_tbl_name  , & ! in    - Noah model landuse parameter table [-]
@@ -831,7 +857,12 @@ subroutine NoahMP36_main(n)
                                   tmp_fldsto            , & ! in   - flood storage [m/s]
                                   tmp_fldfrc            , & ! in   - flood storage [m/s]
                                   
-                                  tmp_sfcheadrt         )   ! out   - extra output for WRF-HYDRO [m]
+                                  tmp_sfcheadrt           & ! out  - extra output for WRF-HYDRO [m]
+#ifdef PARFLOW
+                                  ,tmp_qinsur             & ! out  - water input on soil surface [m/s]
+                                  ,tmp_etrani             & ! out  - evapotranspiration from soil layers [mm s-1]
+#endif
+                                  )
             
             !Added by Chandana Gangodagamage
             !obtain infiltration excess and soil drain from model physics 
@@ -942,6 +973,74 @@ subroutine NoahMP36_main(n)
             !Added by Chandana Gangodagamage
             NOAHMP36_struc(n)%noahmp36(t)%infxs1rt     = tmp_infxs1rt
             NOAHMP36_struc(n)%noahmp36(t)%soldrain1rt  = tmp_soldrain1rt
+#ifdef PARFLOW
+            NOAHMP36_struc(n)%noahmp36(t)%wtrflx(1)    = (tmp_qinsur*1000.0) &
+              - ((tmp_edir + tmp_etrani(1)))
+            do i=2, NOAHMP36_struc(n)%nsoil
+              NOAHMP36_struc(n)%noahmp36(t)%wtrflx(i)  = - (tmp_etrani(i))
+            enddo
+#endif
+
+           ! Sprinkler Irrigation added water needs to be removed - HKB
+           ! Paddy Irrigation recycle runoff QRI
+           if (LIS_rc%irrigation_type .eq. "Sprinkler" .or. &
+               LIS_rc%irrigation_type .eq. "Concurrent" ) then
+               ! Save total runoff before QRI for all tiles in mm/s as in qs+qsb
+               IM%totR(t) =   NOAHMP36_struc(n)%noahmp36(t)%runsrf+ &
+                              NOAHMP36_struc(n)%noahmp36(t)%runsub
+
+               if ( IM%irrigType(t) .eq. 1 ) then  ! Sprinkler
+               ! Compute wchange before removing irrigRate from precip - HKB
+                tmp_prcp = tmp_prcp - IM%irrigRate(t)
+                IM%recR(t) = 0.0
+                IM%outR(t) = 0.0
+
+               !-- Runoff Recycling Irrigation start
+               else if ( IM%irrigType(t) .eq. 3 ) then  ! Flood
+               croptype = tmp_vegetype - (LIS_rc%nsurfacetypes - LIS_rc%numbercrops)   ! crop index 1-26; ricecrop = 3 for MIRCA
+                if ( croptype .eq. LIS_rc%ricecrop ) then !paddy
+!! set QRI to negative for no qri -- do nothing
+!!                IM%irrigQRI(t) = -10.
+                  if ( IM%cropgs(t) .gt. 0 ) then  ! rice growing season
+                    if ( IM%irrigQRI(t) .gt. 0 ) then  ! do not adjust if QRI is negative
+                      IM%recR(t) = min(IM%irrigQRI(t)*IM%totR(t),IM%irrigRate(t))
+                      IM%outR(t) = IM%totR(t) - IM%recR(t)
+                       if ( IM%outR(t) .lt. 0 ) then
+                        write(LIS_logunit,*) " Negative ourR ...Stopping program ...",t
+                        call LIS_endrun()
+                       end if
+                      IM%irrigAppRate(t) = IM%irrigRate(t) - IM%recR(t)
+                       if ( IM%irrigAppRate(t) .lt. 0 ) then
+                        IM%irrigAppRate(t) = 0.0
+                        write(LIS_logunit,*) " Negative newI ...Stopping program ...",t
+                        call LIS_endrun()
+                       end if
+                      ! baseflow in m/s, outR & totR in mm/s
+                      if ( IM%totR(t) .ne. 0 ) then   ! handle invalid
+                       NOAHMP36_struc(n)%noahmp36(t)%runsub = NOAHMP36_struc(n)%noahmp36(t)%runsub *(IM%outR(t)/IM%totR(t))
+                       NOAHMP36_struc(n)%noahmp36(t)%runsrf = NOAHMP36_struc(n)%noahmp36(t)%runsrf *(IM%outR(t)/IM%totR(t))
+                      endif
+
+                    else
+                     IM%irrigAppRate(t) = IM%irrigRate(t)
+                     IM%recR(t) = 0.0
+                     IM%outR(t) = IM%totR(t)
+                    endif     ! QRI negative
+
+                  else ! not in growing season
+                    IM%irrigAppRate(t) = IM%irrigRate(t)   ! should be zero
+                    IM%recR(t) = 0.0
+                    IM%outR(t) = IM%totR(t)
+                  endif    ! growing season
+                endif   ! paddy
+
+               else    ! Drip
+                ! Compute wchange after adjusted surface runoff & baseflow - HKB
+                IM%recR(t) = 0.0
+                IM%outR(t) = 0.0
+               endif    ! Flood
+               !-- Runoff Recycling Irrigation end
+            endif   ! irrigation
 
             ![ 1] output variable: soil_temp (unit=K). ***  soil layer temperature
             soil_temp(1:NOAHMP36_struc(n)%nsoil) = NOAHMP36_struc(n)%noahmp36(t)%sstc(NOAHMP36_struc(n)%nsnow+1 : NOAHMP36_struc(n)%nsoil+NOAHMP36_struc(n)%nsnow)
@@ -1462,6 +1561,21 @@ subroutine NoahMP36_main(n)
                  tmp_subsnow, vlevel=1,         &
                  unit="kg m-2 s-1", direction="-", surface_type = LIS_rc%lsm_index)
             
+#ifdef PARFLOW
+            ! output variable: qinsur (unit=kg/m2). ***  water input on soil surface
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QINSUR, value = (tmp_qinsur*1000.0), &
+                                              vlevel=1, unit="kg m-2 s-1", direction="DN", surface_type = LIS_rc%lsm_index)
+
+            ! output variable: etrani (unit=kg/m2). ***  evapotranspiration from soil layers
+            ! output variable: wtrflx (unit=kg/m2). ***  total water flux
+            do i=1, NOAHMP36_struc(n)%nsoil
+                call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_ETRANI, value = tmp_etrani(i), &
+                                              vlevel=i, unit="kg m-2 s-1", direction="UP", surface_type = LIS_rc%lsm_index)
+                call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_WTRFLX, value = NOAHMP36_struc(n)%noahmp36(t)%wtrflx(i), &
+                                              vlevel=i, unit="kg m-2 s-1", direction="DN", surface_type = LIS_rc%lsm_index)
+            end do
+
+#endif
             ! reset forcing variables to 0 for accumulation 
             NOAHMP36_struc(n)%noahmp36(t)%tair = 0.0
             NOAHMP36_struc(n)%noahmp36(t)%psurf = 0.0
@@ -1485,4 +1599,7 @@ subroutine NoahMP36_main(n)
     deallocate( tmp_zss )
     deallocate( tmp_snowice )
     deallocate( tmp_snowliq )
+#ifdef PARFLOW
+    deallocate( tmp_etrani )
+#endif
 end subroutine NoahMP36_main

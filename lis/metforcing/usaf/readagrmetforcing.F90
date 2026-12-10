@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -181,7 +181,6 @@ subroutine readagrmetforcing(n,findex, order)
 !   computes the downward shortwave radiation value
 !  \end{description}
 !EOP
-  character*200    :: filename
   integer          :: hemi
   integer          :: c,r,t,gid,sftype
   integer          :: istat
@@ -197,7 +196,6 @@ subroutine readagrmetforcing(n,findex, order)
   real,allocatable :: rlh(:,:)
   integer          :: ip
   integer          :: julhr
-  character(len=255) :: message(20)
 
   real,allocatable            :: cldamt(:,:,:)
   integer,allocatable         :: cldamt_nh( :,:,:)

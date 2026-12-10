@@ -1,6 +1,6 @@
 = LISF Installation Guide
-:revnumber: 2.1
-:revdate: 9 Jul 2024
+:revnumber: 4.0
+:revdate: 15 May 2026
 :doctype: book
 :sectnums:
 :toc:

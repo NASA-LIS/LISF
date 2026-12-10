@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -21,6 +21,7 @@
 module cdfTransfer_NASASMAPsm_Mod
 ! !USES:
   use ESMF
+  use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   use map_utils
 
   implicit none
@@ -68,12 +69,12 @@ module cdfTransfer_NASASMAPsm_Mod
                                                  !e.g., 4/29 13:00:00)
      integer                    :: cdf_read_opt  ! 0: read all months at one time
                                                  ! 1: read only the current month
-     character*100              :: modelcdffile
-     character*100              :: obscdffile
+     character(len=LIS_CONST_PATH_LEN) :: modelcdffile
+     character(len=LIS_CONST_PATH_LEN) :: obscdffile
      integer                    :: n_strat_bins
      integer                    :: useCDFtransfer
-     character*100              :: ref_p_climo_file
-     character*100              :: target_p_climo_file
+     character(len=LIS_CONST_PATH_LEN) :: ref_p_climo_file
+     character(len=LIS_CONST_PATH_LEN) :: target_p_climo_file
      real,    allocatable       :: ref_p_climo_maxval(:)
      real,    allocatable       :: target_p_climo(:,:,:)
 
@@ -91,6 +92,7 @@ contains
 ! !INTERFACE:
   subroutine cdfTransfer_NASASMAPsm_setup(k, OBS_State, OBS_Pert_State)
 ! !USES:
+    use LIS_constantsMod, only: LIS_CONST_PATH_LEN
     use LIS_coreMod
     use LIS_timeMgrMod
     use LIS_historyMod
@@ -119,16 +121,15 @@ contains
 !   \end{description}
 !EOP
     real, parameter        ::  minssdev =0.001
-    integer                ::  n,i,t,kk,jj
+    integer                ::  n, i
     integer                ::  ftn
     integer                ::  status
     type(ESMF_Field)       ::  obsField(LIS_rc%nnest)
     type(ESMF_ArraySpec)   ::  intarrspec, realarrspec
     type(ESMF_Field)       ::  pertField(LIS_rc%nnest)
     type(ESMF_ArraySpec)   ::  pertArrSpec
-    character*100          ::  rtsmopssmobsdir
+    character(len=LIS_CONST_PATH_LEN) ::  rtsmopssmobsdir
     character*100          ::  temp
-    real,  allocatable     ::  obsstd(:)
     character*1            ::  vid(2)
     character*40, allocatable  ::  vname(:)
     real        , allocatable  ::  varmin(:)
@@ -137,14 +138,10 @@ contains
     real, pointer          ::  obs_temp(:,:)
     real                   :: gridDesci(50)
     real, allocatable      :: ssdev(:)
-
-    real, allocatable      ::  obserr(:,:)
-    real, allocatable      ::  lobserr(:,:)
-    integer                :: c,r
-    real, allocatable      :: ssdev_grid(:,:)
-    integer                :: ngrid
     real, allocatable      :: target_precip_climo(:,:,:)
 
+    external :: neighbor_interp_input_withgrid
+    
     allocate(cdfT_SMAPsm_struc(LIS_rc%nnest))
 
     call ESMF_ArraySpecSet(intarrspec,rank=1,typekind=ESMF_TYPEKIND_I4,&
@@ -222,13 +219,13 @@ contains
        call LIS_verify(status, 'Reference domain model CDF file: is missing')
     enddo
 
-    call ESMF_ConfigFindLabel(LIS_config,"Reference domain obs CDF file:",&
+    call ESMF_ConfigFindLabel(LIS_config,"Target domain obs CDF file:",&
          rc=status)
     do n=1,LIS_rc%nnest
        call ESMF_ConfigGetAttribute(LIS_config,&
             cdfT_SMAPsm_struc(n)%obscdffile,&
             rc=status)
-       call LIS_verify(status, 'Reference domain obs CDF file: is missing')
+       call LIS_verify(status, 'Target domain obs CDF file: is missing')
     enddo
 
     call ESMF_ConfigFindLabel(LIS_config,"Reference domain precipitation climatology data source:",&

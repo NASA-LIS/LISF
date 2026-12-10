@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -80,7 +80,7 @@ contains
     type(ESMF_Field), allocatable ::  obsField(:)
     character(len=LIS_CONST_PATH_LEN) ::  synsmobsdir
     character*100,  allocatable   ::  vname(:)
-    character*100             ::  objspaceAttribFile(LIS_rc%nnest)
+    character(len=LIS_CONST_PATH_LEN) ::  objspaceAttribFile(LIS_rc%nnest)
     integer                   ::  ftn
     real                      ::  gridDesci(LIS_rc%nnest,50)
 

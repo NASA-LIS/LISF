@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -149,6 +149,7 @@ module LIS_histDataMod
   public :: LIS_MOC_LEAFRESP
   public :: LIS_MOC_TOTSOILCARB
   public :: LIS_MOC_TOTLIVBIOM
+
   
   public :: LIS_MOC_WINDFORC  
   public :: LIS_MOC_RAINFFORC 
@@ -319,6 +320,17 @@ module LIS_histDataMod
   public :: LIS_MOC_RTM_SM
   ! Irrigation
   public :: LIS_MOC_IRRIGATEDWATER  
+  public :: LIS_MOC_IRRIGWATERINPUT
+  public :: LIS_MOC_IRRIGSCALE
+  public :: LIS_MOC_IRRIGTSP
+  public :: LIS_MOC_IRRIGTDP
+  public :: LIS_MOC_IRRIGTFD
+  public :: LIS_MOC_IRRLCFRAC
+  public :: LIS_MOC_IRRPADDY
+  public :: LIS_MOC_TOTR
+  public :: LIS_MOC_RECR
+  public :: LIS_MOC_OUTR
+  public :: LIS_MOC_QRI
 
   public :: LIS_MOC_LSM_COUNT
   public :: LIS_MOC_ROUTING_COUNT
@@ -426,7 +438,30 @@ module LIS_histDataMod
   public ::   LIS_MOC_CHV2    
   public ::   LIS_MOC_CHB2    
   public ::   LIS_MOC_FPICE   
+  public ::   LIS_MOC_QINSUR
+  public ::   LIS_MOC_ETRANI
+  public ::   LIS_MOC_WTRFLX
   ! end Noahmp
+
+  ! AquaCrop
+  public :: LIS_MOC_AC_Biomass
+  public :: LIS_MOC_AC_CCiActual
+  public :: LIS_MOC_AC_RootZoneWC_Actual
+  public :: LIS_MOC_AC_RootZoneWC_WP
+  public :: LIS_MOC_AC_RootZoneWC_FC
+  public :: LIS_MOC_AC_Tact
+  public :: LIS_MOC_AC_Eact
+  public :: LIS_MOC_AC_ETo
+  public :: LIS_MOC_AC_Rain
+  public :: LIS_MOC_AC_Irrigation
+  public :: LIS_MOC_AC_Tmin
+  public :: LIS_MOC_AC_Tmax
+  public :: LIS_MOC_AC_RootingDepth
+  public :: LIS_MOC_AC_Yield
+  public :: LIS_MOC_AC_StExp
+  public :: LIS_MOC_AC_StSen
+  public :: LIS_MOC_AC_cycle_complete
+  ! end AquaCrop
  
   ! RUC 
   public :: LIS_MOC_QVG
@@ -672,6 +707,7 @@ module LIS_histDataMod
    integer :: LIS_MOC_PARDRFORC  = -9999
    integer :: LIS_MOC_PARDFFORC  = -9999
 
+
    ! PARAMETER OUTPUT - EXPERIMENTAL (USE W/WRF-WPS)
    integer :: LIS_MOC_LANDMASK   = -9999
    integer :: LIS_MOC_LANDCOVER  = -9999
@@ -843,7 +879,18 @@ module LIS_histDataMod
    integer :: LIS_MOC_RTM_TB = -9999
    integer :: LIS_MOC_RTM_SM = -9999
 
-   integer :: LIS_MOC_IRRIGATEDWATER
+   integer :: LIS_MOC_IRRIGATEDWATER = -9999
+   integer :: LIS_MOC_IRRIGWATERINPUT = -9999
+   integer :: LIS_MOC_IRRIGSCALE = -9999
+   integer :: LIS_MOC_IRRIGTSP = -9999
+   integer :: LIS_MOC_IRRIGTDP = -9999
+   integer :: LIS_MOC_IRRIGTFD = -9999
+   integer :: LIS_MOC_IRRLCFRAC = -9999
+   integer :: LIS_MOC_IRRPADDY = -9999
+   integer :: LIS_MOC_TOTR = -9999
+   integer :: LIS_MOC_RECR = -9999
+   integer :: LIS_MOC_OUTR = -9999
+   integer :: LIS_MOC_QRI = -9999
 
    integer :: LIS_MOC_LSM_COUNT
    integer :: LIS_MOC_ROUTING_COUNT
@@ -953,7 +1000,29 @@ module LIS_histDataMod
     integer ::  LIS_MOC_CHV2    = -9999
     integer ::  LIS_MOC_CHB2    = -9999
     integer ::  LIS_MOC_FPICE   = -9999
+    integer ::  LIS_MOC_QINSUR = -9999
+    integer ::  LIS_MOC_ETRANI = -9999
+    integer ::  LIS_MOC_WTRFLX = -9999
 !  <- end Noah MP  ->
+
+!  <- AquaCrop ->
+   integer :: LIS_MOC_AC_Biomass  = -9999
+   integer :: LIS_MOC_AC_CCiActual  = -9999
+   integer :: LIS_MOC_AC_RootZoneWC_Actual  = -9999
+   integer :: LIS_MOC_AC_RootZoneWC_WP  = -9999
+   integer :: LIS_MOC_AC_RootZoneWC_FC  = -9999
+   integer :: LIS_MOC_AC_Tact  = -9999
+   integer :: LIS_MOC_AC_Eact  = -9999
+   integer :: LIS_MOC_AC_ETo  = -9999
+   integer :: LIS_MOC_AC_Rain  = -9999
+   integer :: LIS_MOC_AC_Irrigation  = -9999
+   integer :: LIS_MOC_AC_Tmin  = -9999
+   integer :: LIS_MOC_AC_Tmax  = -9999
+   integer :: LIS_MOC_AC_RootingDepth  = -9999
+   integer :: LIS_MOC_AC_Yield  = -9999
+   integer :: LIS_MOC_AC_StExp  = -9999
+   integer :: LIS_MOC_AC_StSen  = -9999
+   integer :: LIS_MOC_AC_cycle_complete  = -9999
 
 !   <- RUC -> 
    integer :: LIS_MOC_QVG = -9999
@@ -4453,7 +4522,7 @@ contains
             n,1,ntiles,(/"m3/m3"/),1,(/"-"/),1,1,1)
     endif
 
-    call ESMF_ConfigFindLabel(modelSpecConfig,"Irrigated water:",rc=rc)
+    call ESMF_ConfigFindLabel(modelSpecConfig,"IrrigatedWater:",rc=rc)
     call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
          "IrrigatedWater",&
          "total_irrigated_water_amount",&
@@ -4462,6 +4531,144 @@ contains
        call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_IRRIGATEDWATER,&
             LIS_histData(n)%head_irrig_list,&
             n,1,ntiles,(/"kg/m2s"/),&
+            1,(/"-"/),2,1,1,&
+            model_patch=.true.)
+    endif
+
+!HKB: separate irrigation input vs the actual applied water
+!    (sprinkler: input = applied, flood&drip: input /= applied)
+    call ESMF_ConfigFindLabel(modelSpecConfig,"IrrigWaterInput:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "IrrigWaterInput",&
+         "input_irrigation_water_amount",&
+         "input irrigation water amount",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_IRRIGWATERINPUT,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"kg/m2s"/),&
+            1,(/"-"/),2,1,1,&
+            model_patch=.true.)
+    endif
+
+!HKB: additional irrigation related output fields (constant)
+    call ESMF_ConfigFindLabel(modelSpecConfig,"IrrigationScale:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "IrrigationScale",&
+         "grid_irrigation_scale",&
+         "Scaled irrigation fraction to landcover types",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_IRRIGSCALE,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"-"/),&
+            1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+    call ESMF_ConfigFindLabel(modelSpecConfig,"IrrigtypeSp:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "IrrigtypeSp",&
+         "sprinkler_irrigated_water_amount",&
+         "Sprinkler irrigation water amount",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_IRRIGTSP,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"kg/m2s"/),&
+            1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+    call ESMF_ConfigFindLabel(modelSpecConfig,"IrrigtypeDr:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "IrrigtypeDr",&
+         "drip_irrigated_water_amount",&
+         "Drip irrigation water amount",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_IRRIGTDP,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"kg/m2s"/),&
+            1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+    call ESMF_ConfigFindLabel(modelSpecConfig,"IrrigtypeFl:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "IrrigtypeFl",&
+         "flood_irrigated_water_amount",&
+         "Flood irrigation water amount",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_IRRIGTFD,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"kg/m2s"/),&
+            1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+    call ESMF_ConfigFindLabel(modelSpecConfig,"IrrigLCFrac:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "IrrigLCFrac",&
+         "irrigation_landcover_frac",&
+         "land cover and crop fraction",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_IRRLCFRAC,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"-"/),&
+            1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+    call ESMF_ConfigFindLabel(modelSpecConfig,"IrrigPaddy:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "IrrigPaddy",&
+         "grid_irrigation_paddy",&
+         "irrigated paddy fraction",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_IRRPADDY,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"-"/),&
+            1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"totR:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "totR",&
+         "total_subsurface_runoff",&
+         "total subsurface runoff",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_TOTR,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"kg/m2s"/),&
+            1,(/"-"/),2,1,1,&
+            model_patch=.true.)
+    endif
+    call ESMF_ConfigFindLabel(modelSpecConfig,"recR:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "recR",&
+         "recycled_subsurface_runoff",&
+         "recycled subsurface runoff",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_RECR,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"kg/m2s"/),&
+            1,(/"-"/),2,1,1,&
+            model_patch=.true.)
+    endif
+    call ESMF_ConfigFindLabel(modelSpecConfig,"outR:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "outR",&
+         "net_output_subsurface_runoff",&
+         "net output subsurface runoff",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_OUTR,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"kg/m2s"/),&
+            1,(/"-"/),2,1,1,&
+            model_patch=.true.)
+    endif
+    call ESMF_ConfigFindLabel(modelSpecConfig,"QRI:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_irrig_list, &
+         "QRI",&
+         "runoff_recycled_to_irrigation",&
+         "runoff recycled to irrigation",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_IRRIG_COUNT,LIS_MOC_QRI,&
+            LIS_histData(n)%head_irrig_list,&
+            n,1,ntiles,(/"-"/),&
             1,(/"-"/),2,1,1,&
             model_patch=.true.)
     endif
@@ -4623,6 +4830,215 @@ contains
             n, 1, ntiles,(/"g/m2"/), 1, (/"-"/),1,1,1,&
             model_patch=.true.)
     endif
+
+    ! AquaCrop
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_Biomass:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_Biomass",&
+         "biomass",&
+         "biomass",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_Biomass,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"t/ha"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_CCiActual:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_CCiActual",&
+         "actual_canopy_cover",&
+         "actual canopy cover",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_CCiActual,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"-"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_RootZoneWC_Actual:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_RootZoneWC_Actual",&
+         "actual_rootzone_water_content",&
+         "actual rootzone water content",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_RootZoneWC_Actual,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"mm"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_RootZoneWC_FC:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_RootZoneWC_FC",&
+         "rootzone_water_content_at_fc",&
+         "rootzone water conetn at field capacity",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_RootZoneWC_FC,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"mm"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_RootZoneWC_WP:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_RootZoneWC_WP",&
+         "rootzone_water_content_at_wp",&
+         "rootzone water content at wilting point",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_RootZoneWC_WP,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"mm"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_Tact:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_Tact",&
+         "actual_transpiration",&
+         "actual transpiration",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_Tact,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"mm"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_Eact:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_Eact",&
+         "actual_evaporation",&
+         "actual evaporation",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_Eact,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"mm"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_ETo:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_ETo",&
+         "reference_evapotranspiration",&
+         "reference evapotranspiration",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_ETo,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"mm"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_Rain:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_Rain",&
+         "rain",&
+         "rain",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_Rain,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"mm"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_Irrigation:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_Irrigation",&
+         "irrigation",&
+         "irrigation",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_Irrigation,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"mm"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_Tmin:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_Tmin",&
+         "daily_minimum_temperature",&
+         "daily minimum temperature",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_Tmin,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"degC"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_Tmax:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_Tmax",&
+         "daily_maximum_temperature",&
+         "daily maximum temperature",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_Tmax,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"degC"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_RootingDepth:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_RootingDepth",&
+         "rooting_depth",&
+         "rooting depth",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_RootingDepth,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"m"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_Yield:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_Yield",&
+         "yield",&
+         "yield",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_Yield,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"t/ha"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_StExp:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_StExp",&
+         "stress leaf expansion",&
+         "stress leaf expansion",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_StExp,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"%"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_StSen:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "StSen",&
+         "stress senescence",&
+         "stress senescence",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_StSen,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"%"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    call ESMF_ConfigFindLabel(modelSpecConfig,"AC_cycle_complete:",rc=rc)
+    call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "AC_cycle_complete",&
+         "cycle_complete",&
+         "GDD crop growth cycle completed",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT,LIS_MOC_AC_cycle_complete,&
+            LIS_histData(n)%head_lsm_list,&
+            n,1,ntiles,(/"-"/),1,(/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+    !End AquaCrop
+
     
     Call ESMF_ConfigFindLabel(modelSpecConfig, "StemMass:", rc = rc)
     Call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
@@ -5117,6 +5533,42 @@ contains
         call register_dataEntry(LIS_MOC_LSM_COUNT, LIS_MOC_FPICE, &
             LIS_histData(n)%head_lsm_list,&
             n, 1, ntiles,(/"-"/), 1, (/"-"/),1,1,1,&
+            model_patch=.true.)
+    endif
+
+    Call ESMF_ConfigFindLabel(modelSpecConfig, "QInSur:", rc = rc)
+    Call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "QInSur",&
+         "water_input_soil",&
+         "water input on soil surface",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT, LIS_MOC_QINSUR, &
+            LIS_histData(n)%head_lsm_list,&
+            n, 2, ntiles,(/"kg/m2s","kg/m2 "/),2,(/"UP","DN"/),2,1,1,&
+            model_patch=.true.)
+    endif
+
+    Call ESMF_ConfigFindLabel(modelSpecConfig, "ETranI:", rc = rc)
+    Call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "ETranI",&
+         "transpiration_rate_soil",&
+         "transpiration rate soil",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT, LIS_MOC_ETRANI, &
+            LIS_histData(n)%head_lsm_list,&
+            n, 3, ntiles,(/"kg/m2s","mm/hr ","W/m2  "/),2,(/"UP","DN"/),2,1,1,&
+            model_patch=.true.)
+    endif
+
+    Call ESMF_ConfigFindLabel(modelSpecConfig, "WtrFlx:", rc = rc)
+    Call get_moc_attributes(modelSpecConfig, LIS_histData(n)%head_lsm_list, &
+         "WtrFlx",&
+         "total_water_flux",&
+         "total water flux",rc)
+    if ( rc == 1 ) then
+       call register_dataEntry(LIS_MOC_LSM_COUNT, LIS_MOC_WTRFLX, &
+            LIS_histData(n)%head_lsm_list,&
+            n, 2, ntiles,(/"kg/m2s","kg/m2 "/),2,(/"UP","DN"/),2,1,1,&
             model_patch=.true.)
     endif
     !<- end NoahMP ->
@@ -6507,6 +6959,8 @@ end subroutine get_moc_attributes
        cfunit = "km day-1"
     elseif(unit.eq."J/kg") then 
        cfunit = "J kg-1"
+    elseif(unit.eq."t/ha") then 
+       cfunit = "t ha-1"
     else
        cfunit = unit
     endif
@@ -6520,7 +6974,6 @@ end subroutine get_moc_attributes
   subroutine LIS_diagnoseSurfaceOutputVar(n, t, index, vlevel, value, unit,&
                                           direction, valid_min, valid_max, &
                                           surface_type)
-    use  LIS_coreMod, only : LIS_domain
     implicit none
 ! !ARGUMENTS:
     integer, intent(in)           :: n
@@ -6588,7 +7041,6 @@ end subroutine get_moc_attributes
     integer :: gindex
     type(LIS_metadataEntry), pointer :: dataEntry
     logical :: model_patch
-    integer         :: tid
 
     model_patch = .true.
    
@@ -6623,7 +7075,6 @@ end subroutine get_moc_attributes
 ! !INTERFACE: 
   subroutine LIS_diagnoseRTMOutputVar(n, t, index, vlevel, value, unit,&
                                       direction,valid_min,valid_max)
-    use  LIS_coreMod, only : LIS_domain
     implicit none
 ! !ARGUMENTS:
     integer, intent(in)           :: n    
@@ -6656,7 +7107,6 @@ end subroutine get_moc_attributes
 ! !INTERFACE: 
   subroutine LIS_diagnoseIrrigationOutputVar(n, t, index, vlevel, value, unit,&
                                       direction,valid_min,valid_max)
-    use  LIS_coreMod, only : LIS_domain
     implicit none
 ! !ARGUMENTS:
     integer, intent(in)           :: n    
@@ -6693,7 +7143,7 @@ end subroutine LIS_diagnoseIrrigationOutputVar
                                    direction,valid_min,valid_max,&
                                    model_patch)
     use  LIS_coreMod, only : LIS_domain
-    use  LIS_logMod, only : LIS_logunit, LIS_endrun
+    use  LIS_logMod, only : LIS_endrun
     implicit none
 ! !ARGUMENTS:
     type(LIS_metadataEntry), pointer, intent(in) :: head_dataEntry
@@ -6918,7 +7368,7 @@ end subroutine LIS_diagnoseIrrigationOutputVar
             ' for field ',trim(dataEntry%standard_name),' is not defined '
        write(LIS_logunit,*) '[ERR] for diagnostic output...'
        write(LIS_logunit,*) '[ERR] supported direction types: ',&
-            dataEntry%dir
+            dataEntry%dirtypes
        write(LIS_logunit,*) '[ERR] Program stopping ..'
        call LIS_endrun()       
     endif
@@ -7067,7 +7517,6 @@ end subroutine LIS_diagnoseIrrigationOutputVar
 !   \item[group]  output group (1- LSM, 2-ROUTING, 3-RTM) \newline
 !   \end{description}
 !EOP
-    integer :: index
     type(LIS_metadataEntry), pointer :: dataEntry 
 
     if(group.eq.1) then !LSM output
@@ -7159,7 +7608,7 @@ end subroutine LIS_diagnoseIrrigationOutputVar
 
      type(LIS_metadataEntry), pointer :: dataEntry 
      integer :: count
-     integer :: k, m
+     integer :: k
      integer :: ierr
      
      if(group.eq.1) then !LSM output

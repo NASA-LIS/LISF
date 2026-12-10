@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.3
+! Version 7.8
 !
-! Copyright (c) 2020 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -213,7 +213,8 @@ end subroutine read_mogrepsg
 subroutine fldbld_read_mogrepsg(n, findex, gribfile, ifguess, jfguess,     &
                                 tair, qair, swdown, lwdown, uwind, vwind, ps, prectot, rc)
  
-! !USES:
+  ! !USES:
+  use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   use LIS_coreMod, only : LIS_rc
   use LIS_logMod,  only : LIS_logunit, LIS_abort, LIS_alert, LIS_verify
 
@@ -245,7 +246,7 @@ subroutine fldbld_read_mogrepsg(n, findex, gribfile, ifguess, jfguess,     &
 !
 !EOP
   character*9                   :: cstat
-  character*255                 :: message     ( 20 )
+  character(len=LIS_CONST_PATH_LEN) :: message     ( 20 )
   character(len=7)              :: grib_msg
   character(len=7)              :: check_mogrepsg_message
   integer                       :: count_tair, count_qair

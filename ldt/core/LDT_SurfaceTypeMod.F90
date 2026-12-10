@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -137,7 +137,7 @@ contains
 
    !- Landcover types:
       if( isSurfaceTypeSelected(1) ) then
-        num_lctypes = LDT_LSMparam_struc(n)%landcover%num_bins
+        num_lctypes = LDT_LSMparam_struc(n)%landcover%num_bins + LDT_rc%numcrop(n)
       endif
 
    !- Lake tiles:
@@ -175,10 +175,7 @@ contains
                                                num_wetlandtypes + &
                                                num_openwatertypes
 
-!      print *, 'sfc types: ',LDT_LSMparam_struc(n)%sfctype%num_bins
-
    !- Set surface type source name (for output field):
-!      write(*,*) (LDT_rc%sf_model_type_name_select(i),i=1, LDT_rc%nsf_model_types )
 
       if( isSurfaceTypeSelected(1) ) lsmname = trim(LDT_rc%lsm)
       if( isSurfaceTypeSelected(2) ) lakename = "+"//trim(LDT_rc%lakemodel)
@@ -695,7 +692,6 @@ contains
 
     call LDT_writeNETCDFdata(n,ftn,LDT_LSMparam_struc(n)%sfctype)
 
-!    print*, 'processed surface type ', LDT_localPet
 #if ( defined SPMD )
     call MPI_Barrier(MPI_COMM_WORLD, ierr)
 #endif

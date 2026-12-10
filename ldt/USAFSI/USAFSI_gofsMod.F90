@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -15,6 +15,7 @@
 ! 09 May 2019  Eric Kemp  Rename to LDTSI
 ! 13 Dec 2019  Eric Kemp  Rename to USAFSI
 ! 10 Mar 2022  Eric Kemp  Added array initialization.
+! 29 Sep 2026  Jim Geiger Bug fixes.
 !
 ! DESCRIPTION:
 ! Source code for reading US Navy GOFS data.
@@ -32,7 +33,7 @@ module USAFSI_gofsMod
    ! Public routines
    public :: process_gofs_sst
    public :: process_gofs_cice
-   
+
 contains
 
    ! Find GOFS CICE file on file system
@@ -40,9 +41,10 @@ contains
         filename)
 
       ! Imports
+      use LDT_constantsMod, only: LDT_CONST_PATH_LEN
       use LDT_logMod, only: LDT_logunit
       use LDT_timeMgrMod, only: LDT_get_julhr, LDT_julhr_date
-      
+
       ! Defaults
       implicit none
 
@@ -54,7 +56,7 @@ contains
       integer, intent(inout) :: dd
       integer, intent(inout) :: hh
       integer, intent(inout) :: fh
-      character*255, intent(out) :: filename
+      character(len=LDT_CONST_PATH_LEN), intent(out) :: filename
 
       ! Local variables
       integer :: julhr, julhr_orig
@@ -116,6 +118,9 @@ contains
    subroutine construct_gofs_cice_filename(rootdir, region, &
            yyyy, mm, dd, hh, fh, filename)
 
+      ! Imports
+      use LDT_constantsMod, only: LDT_CONST_PATH_LEN
+
       ! Defaults
       implicit none
 
@@ -127,7 +132,7 @@ contains
       integer, intent(in) :: dd
       integer, intent(in) :: hh
       integer, intent(in) :: fh
-      character*255, intent(out) :: filename
+      character(len=LDT_CONST_PATH_LEN), intent(out) :: filename
 
       ! Local variables
       character*10 :: yyyymmddhh
@@ -146,6 +151,7 @@ contains
         filename)
 
       ! Imports
+      use LDT_constantsMod, only: LDT_CONST_PATH_LEN
       use LDT_logMod, only: LDT_logunit
       use LDT_timeMgrMod, only: LDT_get_julhr, LDT_julhr_date
 
@@ -159,7 +165,7 @@ contains
       integer, intent(inout) :: dd
       integer, intent(inout) :: hh
       integer, intent(inout) :: fh
-      character*255, intent(inout) :: filename
+      character(LDT_CONST_PATH_LEN), intent(inout) :: filename
 
       ! Local variables
       integer :: julhr, julhr_orig
@@ -227,6 +233,9 @@ contains
    subroutine construct_gofs_sst_filename(rootdir, &
         yyyy, mm, dd, hh, fh, filename)
 
+      ! Imports
+      use LDT_constantsMod, only: LDT_CONST_PATH_LEN
+
       ! Defaults
       implicit none
 
@@ -237,7 +246,7 @@ contains
       integer, intent(in) :: dd
       integer, intent(in) :: hh
       integer, intent(in) :: fh
-      character*255, intent(out) :: filename
+      character(LDT_CONST_PATH_LEN), intent(out) :: filename
 
       ! Local variables
       character*10 :: yyyymmddhh
@@ -259,6 +268,7 @@ contains
         ierr)
 
       ! Imports
+      use LDT_constantsMod, only: LDT_CONST_PATH_LEN
       use LDT_coreMod, only: LDT_rc, LDT_domain
       use LDT_logMod, only: LDT_verify, ldt_logunit
       use netcdf
@@ -284,7 +294,7 @@ contains
       integer, parameter :: nlon = 4500
 
       ! Local variables
-      character*255 :: filename
+      character(LDT_CONST_PATH_LEN) :: filename
       integer :: ncid, water_temp_varid
       real, allocatable :: water_temp(:,:,:,:)
       real, allocatable :: water_temp_1d(:)
@@ -293,9 +303,12 @@ contains
       logical*1, allocatable :: lb(:)
       logical*1, allocatable :: lo(:)
       real :: griddesci(50)
-      real, allocatable :: n11(:)
+      integer, allocatable :: n11(:)
       integer :: gindex
       real :: rlat
+
+      external :: upscaleByAveraging_input
+      external :: upscaleByAveraging
 
       ! Find a valid file on the file system
       call find_gofs_sst_file(rootdir, yyyy, mm, dd, hh, fh, filename)
@@ -522,6 +535,7 @@ contains
         yyyy, mm, dd, hh, fh, icecon, ierr)
 
       ! Imports
+      use LDT_constantsMod, only: LDT_CONST_PATH_LEN
       use LDT_coreMod, only: LDT_rc
       use LDT_logMod, only: LDT_logunit, LDT_endrun, LDT_verify
       use netcdf
@@ -546,7 +560,7 @@ contains
       integer, parameter :: nlon = 4500
 
       ! Local variables
-      character*255 :: filename
+      character(LDT_CONST_PATH_LEN) :: filename
       integer :: ncid, aice_varid
       real, allocatable :: aice(:,:,:)
       real, allocatable :: aice_1d(:)
@@ -555,8 +569,11 @@ contains
       logical*1, allocatable :: lb(:)
       logical*1, allocatable :: lo(:)
       real :: griddesci(50)
-      real, allocatable :: n11(:)
+      integer, allocatable :: n11(:)
       integer :: gindex, nlat
+
+      external :: upscaleByAveraging_input
+      external :: upscaleByAveraging
 
       ! Sanity check the region
       if (region .eq. 'ARC') then

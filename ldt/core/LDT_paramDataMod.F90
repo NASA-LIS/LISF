@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -18,8 +18,10 @@ module LDT_paramDataMod
 !
 ! !REVISION HISTORY: 
 !  02 Apr 2012:  Sujay Kumar;  Initial Specification
+!  28 Feb 2020:  H. Beaudoing; Added 4-dimentional array type
 ! 
-
+  use LDT_constantsMod, only: LDT_CONST_PATH_LEN
+  
   implicit none
   
   PRIVATE
@@ -45,6 +47,7 @@ module LDT_paramDataMod
      real          :: valid_max
      character*100 :: standard_name
      real, allocatable :: value(:,:,:)
+     real, allocatable :: value4d(:,:,:,:)
      real          :: scale_factor
      real          :: add_offset
      character*100 :: long_name
@@ -56,7 +59,7 @@ module LDT_paramDataMod
 
 !- LSM-specific parameters:
   type, public :: lsmparam_type_dec
-     character*100 :: param_filename
+     character(len=LDT_CONST_PATH_LEN) :: param_filename
      integer       :: param_file_ftn
      integer       :: xlatid, xlonid, xtimeID
      integer       :: xlatbid, xlonbid
@@ -102,6 +105,13 @@ module LDT_paramDataMod
      type(LDT_paramEntry) :: aspect
      type(LDT_paramEntry) :: aspectfgrd  ! Aspect tile gridcell fraction
      type(LDT_paramEntry) :: curvature
+
+   ! Crop type parameters
+     type(LDT_paramEntry) :: croptype
+     type(LDT_paramEntry) :: irrigcrop
+     type(LDT_paramEntry) :: rainfedcrop
+     type(LDT_paramEntry) :: plantday
+     type(LDT_paramEntry) :: harvestday
      
   end type lsmparam_type_dec
   
@@ -120,7 +130,7 @@ CONTAINS
                                      paramEntryIn, paramEntryOut)
 
 ! !DESCRIPTION:
-!   This routine populates an added parameter's attribute entries
+!  This routine populates an added parameter's attribute entries
 !  based on another parameter entered from the attribs config file.
 !
 ! !USES:

@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -25,6 +25,7 @@ subroutine USAF_getpcpobs(n, j6hr, month, use_twelve, pcp_src, &
   ! Imports
   use AGRMET_forcingMod, only: agrmet_struc
   use ESMF
+  use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   use LIS_coreMod, only: LIS_rc
   use LIS_logMod, only: LIS_logunit
   use LIS_timeMgrMod, only: LIS_tick, LIS_julhr_date
@@ -50,10 +51,10 @@ subroutine USAF_getpcpobs(n, j6hr, month, use_twelve, pcp_src, &
   integer :: j3hr
   integer :: k
   integer :: yr, mo, da, hr
-  character*255 :: preobsdir
+  character(len=LIS_CONST_PATH_LEN) :: preobsdir
   character*8 :: yyyymmdd
   character*10 :: yyyymmddhh
-  character*255 :: presav_filename
+  character(len=LIS_CONST_PATH_LEN) :: presav_filename
   logical :: file_exists
   type(USAF_Gages_t) :: obscur
 

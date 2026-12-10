@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -69,9 +69,12 @@ subroutine RUC37_getirrigationstates(n,irrigState)
   integer, parameter   :: nsoil = 9
 
   integer              :: n
+#if 0
   integer              :: rc
   integer              :: t,k,gid,vegt,l
+#endif
   type(ESMF_State)     :: irrigState
+#if 0
   type(ESMF_Field)     :: irrigRateField,irrigFracField
   type(ESMF_Field)     :: irrigRootDepthField,irrigScaleField
   
@@ -90,9 +93,10 @@ subroutine RUC37_getirrigationstates(n,irrigState)
   real                 :: bexp, smhigh, smlow
   integer              :: lroot,veg_index1,veg_index2
   real                 :: gsthresh, ltime
-
+#endif
 ! _______________________________________________________
 
+#if 0
   call ESMF_StateGet(irrigState, "Irrigation rate",irrigRateField,rc=rc)
   call LIS_verify(rc,'ESMF_StateGet failed for Irrigation rate')    
   call ESMF_FieldGet(irrigRateField, localDE=0,farrayPtr=irrigRate,rc=rc)
@@ -425,4 +429,5 @@ subroutine RUC37_getirrigationstates(n,irrigState)
           end if
        end if
     enddo
+#endif
   end subroutine RUC37_getirrigationstates

@@ -1,9 +1,9 @@
 !-----------------------BEGIN NOTICE -- DO NOT EDIT-----------------------
 ! NASA Goddard Space Flight Center
 ! Land Information System Framework (LISF)
-! Version 7.5
+! Version 7.8
 !
-! Copyright (c) 2024 United States Government as represented by the
+! Copyright (c) 2026 United States Government as represented by the
 ! Administrator of the National Aeronautics and Space Administration.
 ! All Rights Reserved.
 !-------------------------END NOTICE -- DO NOT EDIT-----------------------
@@ -64,6 +64,7 @@ contains
 ! !USES:
     use HYMAP2_routingMod
     use HYMAP2_initMod
+    use LIS_constantsMod, only: LIS_CONST_PATH_LEN
 #if (defined USE_NETCDF3 || defined USE_NETCDF4)
     use netcdf
 #endif
@@ -84,7 +85,7 @@ contains
     integer                :: ncId, nrId, siteId
     integer                :: nc,nr,drainid,sid
     logical                :: local_upd_flag
-    character*100          :: localWeightMap
+    character(len=LIS_CONST_PATH_LEN) :: localWeightMap
     logical                :: file_exists
 
     if(.not.allocated(HYMAP2_daWL_struc)) then 
