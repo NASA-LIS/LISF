@@ -10,6 +10,7 @@
 #define FILENAME "lis_nuopc_datacopy"
 #define MODNAME "lis_nuopc_datacopy"
 #include "LIS_NUOPC_Macros.h"
+#include "LIS_plugins.h"
 
 !> @file LIS_NUOPC_DataCopy.F90 LIS NUOPC Cap data copy interfaces
 module LIS_NUOPC_DataCopy
@@ -32,11 +33,21 @@ module LIS_NUOPC_DataCopy
   use LIS_coreMod, only: &
     LIS_rc, &
     LIS_domain
+#ifdef SM_NOAH_3_3
   use noah33_lsmMod
+#endif
+#ifdef SM_NOAHMP_3_6
   use NoahMP36_lsmMod
+#endif
+#ifdef SM_NOAHMP_4_0_1
   use NoahMP401_lsmMod
+#endif
+#ifdef SM_NOAHMP_5_0
   use NoahMP50_lsmMod
+#endif
+#ifdef SM_NOAHMP_5_2
   use noahmp52_lsmMod
+#endif
 
   IMPLICIT NONE
 
@@ -45,11 +56,21 @@ module LIS_NUOPC_DataCopy
 ! !PUBLIC MEMBER FUNCTIONS:
 !-----------------------------------------------------------------------------
   public :: LIS_CopyToLIS
+#ifdef SM_NOAH_3_3
   public :: LIS_CopyToNoah_3_3
+#endif
+#ifdef SM_NOAHMP_3_6
   public :: LIS_CopyToNoahMP_3_6
+#endif
+#ifdef SM_NOAHMP_4_0_1
   public :: LIS_CopyToNoahMP_4_0_1
+#endif
+#ifdef SM_NOAHMP_5_0
   public :: LIS_CopyToNoahMP_5_0
+#endif
+#ifdef SM_NOAHMP_5_2
   public :: LIS_CopyToNoahMP_5_2
+#endif
   public :: LIS_CopyFromLIS
 
 !-----------------------------------------------------------------------------
@@ -74,35 +95,45 @@ module LIS_NUOPC_DataCopy
      module procedure LIS_EnsFarrayR8CopyToLisFarrayR8
   end interface LIS_CopyToLIS
 
+#ifdef SM_NOAH_3_3
   interface LIS_CopyToNoah_3_3
      module procedure LIS_FieldCopyToNoah_3_3
      module procedure LIS_FarrayCopyToNoah_3_3
      module procedure LIS_EnsFarrayCopyToNoah_3_3
   end interface LIS_CopyToNoah_3_3
+#endif
 
+#ifdef SM_NOAHMP_3_6
   interface LIS_CopyToNoahMP_3_6
      module procedure LIS_FieldCopyToNoahMP_3_6
      module procedure LIS_FarrayCopyToNoahMP_3_6
      module procedure LIS_EnsFarrayCopyToNoahMP_3_6
   end interface LIS_CopyToNoahMP_3_6
+#endif
 
+#ifdef SM_NOAHMP_4_0_1
   interface LIS_CopyToNoahMP_4_0_1
      module procedure LIS_FieldCopyToNoahMP_4_0_1
      module procedure LIS_FarrayCopyToNoahMP_4_0_1
      module procedure LIS_EnsFarrayCopyToNoahMP_4_0_1
   end interface LIS_CopyToNoahMP_4_0_1
+#endif
 
+#ifdef SM_NOAHMP_5_0
   interface LIS_CopyToNoahMP_5_0
      module procedure LIS_FieldCopyToNoahMP_5_0
      module procedure LIS_FarrayCopyToNoahMP_5_0
      module procedure LIS_EnsFarrayCopyToNoahMP_5_0
   end interface LIS_CopyToNoahMP_5_0
+#endif
 
+#ifdef SM_NOAHMP_5_2
   interface LIS_CopyToNoahMP_5_2
      module procedure LIS_FieldCopyToNoahMP_5_2
      module procedure LIS_FarrayCopyToNoahMP_5_2
      module procedure LIS_EnsFarrayCopyToNoahMP_5_2
   end interface LIS_CopyToNoahMP_5_2
+#endif
 
   interface LIS_CopyFromLIS
      module procedure LIS_FieldCopyFromLisField
@@ -370,6 +401,8 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+
+#ifdef SM_NOAH_3_3
 #define METHOD "LIS_FieldCopyToNoah_3_3"
 
 !> @brief Copy ESMF field to Noah v3.3 LSM
@@ -429,6 +462,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_3_6
 #define METHOD "LIS_FieldCopyToNoahMP_3_6"
 
   subroutine LIS_FieldCopyToNoahMP_3_6(field,stdName,nest,missing,rc)
@@ -490,6 +526,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_4_0_1
 #define METHOD "LIS_FieldCopyToNoahMP_4_0_1"
 
   subroutine LIS_FieldCopyToNoahMP_4_0_1(field,stdName,nest,missing,rc)
@@ -551,6 +590,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_5_0
 #define METHOD "LIS_FieldCopyToNoahMP_5_0"
 
   subroutine LIS_FieldCopyToNoahMP_5_0(field,stdName,nest,missing,rc)
@@ -613,6 +655,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_5_2
 #define METHOD "LIS_FieldCopyToNoahMP_5_2"
 
   subroutine LIS_FieldCopyToNoahMP_5_2(field,stdName,nest,missing,rc)
@@ -675,6 +720,8 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
 #define METHOD "LIS_ArrayCopyToLisFarray"
 
   subroutine LIS_ArrayCopyToLisFarray(array,farrayLIS,nest,rc)
@@ -1123,6 +1170,8 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+
+#ifdef SM_NOAH_3_3
 #define METHOD "LIS_FarrayCopyToNoah_3_3"
 
   subroutine LIS_FarrayCopyToNoah_3_3(farray,stdName,nest,missing,rc)
@@ -1360,6 +1409,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_3_6
 #define METHOD "LIS_FarrayCopyToNoahMP_3_6"
 
   subroutine LIS_FarrayCopyToNoahMP_3_6(farray,stdName,nest,missing,rc)
@@ -1618,6 +1670,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_4_0_1
 #define METHOD "LIS_FarrayCopyToNoahMP_4_0_1"
 
   subroutine LIS_FarrayCopyToNoahMP_4_0_1(farray,stdName,nest,missing,rc)
@@ -1869,6 +1924,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_5_0
 #define METHOD "LIS_FarrayCopyToNoahMP_5_0"
 
   subroutine LIS_FarrayCopyToNoahMP_5_0(farray,stdName,nest,missing,rc)
@@ -2119,6 +2177,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_5_2
 #define METHOD "LIS_FarrayCopyToNoahMP_5_2"
 
   subroutine LIS_FarrayCopyToNoahMP_5_2(farray,stdName,nest,missing,rc)
@@ -2369,6 +2430,8 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
 #define METHOD "LIS_FarrayI4CopyFromLisFarrayI4"
 
   subroutine LIS_FarrayI4CopyFromLisFarrayI4(farrayLIS,farray,nest,fillVal,rc)
@@ -2742,6 +2805,8 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+
+#ifdef SM_NOAH_3_3
 #define METHOD "LIS_EnsFarrayCopyToNoah_3_3"
 
   subroutine LIS_EnsFarrayCopyToNoah_3_3(farray,stdName,nest,missing,rc)
@@ -3018,6 +3083,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_3_6
 #define METHOD "LIS_EnsFarrayCopyToNoahMP_3_6"
 
   subroutine LIS_EnsFarrayCopyToNoahMP_3_6(farray,stdName,nest,missing,rc)
@@ -3329,6 +3397,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_4_0_1
 #define METHOD "LIS_EnsFarrayCopyToNoahMP_4_0_1"
 
   subroutine LIS_EnsFarrayCopyToNoahMP_4_0_1(farray,stdName,nest,missing,rc)
@@ -3648,6 +3719,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_5_0
 #define METHOD "LIS_EnsFarrayCopyToNoahMP_5_0"
 
   subroutine LIS_EnsFarrayCopyToNoahMP_5_0(farray,stdName,nest,missing,rc)
@@ -3954,6 +4028,9 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
+#ifdef SM_NOAHMP_5_2
 #define METHOD "LIS_EnsFarrayCopyToNoahMP_5_2"
 
   subroutine LIS_EnsFarrayCopyToNoahMP_5_2(farray,stdName,nest,missing,rc)
@@ -4260,6 +4337,8 @@ contains
   !----------------------------------------------------------------------------
 
 #undef METHOD
+#endif
+
 #define METHOD "LIS_EnsFarrayI4CopyFromLisFarrayI4"
 
   subroutine LIS_EnsFarrayI4CopyFromLisFarrayI4(farrayLIS,farray,nest, &
