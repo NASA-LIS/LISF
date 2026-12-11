@@ -45,6 +45,7 @@ subroutine HYMAP3_model(n, mis, nx, ny, yr, mo, da, hr, mn, ss, &
   use HYMAP3_routingMod
   use LIS_coreMod
   use LIS_mpiMod
+  use LIS_timeMgrMod, only: LIS_routing_calendar_time
 
   implicit none
 
@@ -257,7 +258,7 @@ subroutine HYMAP3_model(n, mis, nx, ny, yr, mo, da, hr, mn, ss, &
 
   do it=1,maxi
      dt1=real(mindt*it-dt)
-     time=HYMAP3_calendar_time(yr,mo,da,hr,mn,ss,dt1)
+     time=LIS_routing_calendar_time(yr,mo,da,hr,mn,ss,dt1)
      call HYMAP3_model_core(n,it,mis,nseqall,nz,time,        &
           mindt,flowmap,linres,evapflag,                     &
           resopflag,floodflag,dwiflag,                       &
@@ -288,66 +289,5 @@ subroutine HYMAP3_model(n, mis, nx, ny, yr, mo, da, hr, mn, ss, &
         evpout(ic)=evpout(ic)+evpout0(ic)/real(maxi)
      enddo
   enddo
-
-contains
-
-  !ag(09Dec2026) Calendar-aware routing substep time
-  real*8 function HYMAP3_calendar_time(yr,mo,da,hr,mn,ss,dt1) result(ctime)
-
-    implicit none
-
-    integer, intent(in) :: yr,mo,da,hr,mn,ss
-    real*8, intent(in) :: dt1
-
-    integer, parameter :: indays(12) = &
-         (/31,28,31,30,31,30,31,31,30,31,30,31/)
-
-    integer :: yy,mm,dd,ndays,shift
-    real*8  :: dayfrac
-
-    yy=yr
-    mm=mo
-
-    dayfrac=(dble(hr*3600+mn*60+ss)+dt1)/86400.d0
-
-    ! Normalize fractional day
-    shift=floor(dayfrac)
-    dayfrac=dayfrac-dble(shift)
-    dd=da+shift
-
-    ! Normalize calendar date
-    do
-       ndays=indays(mm)
-       if(mm==2.and.mod(yy,4)==0.and. &
-            (mod(yy,100)/=0.or.mod(yy,400)==0)) ndays=29
-
-       if(dd<1)then
-          mm=mm-1
-          if(mm<1)then
-             mm=12
-             yy=yy-1
-          endif
-
-          ndays=indays(mm)
-          if(mm==2.and.mod(yy,4)==0.and. &
-               (mod(yy,100)/=0.or.mod(yy,400)==0)) ndays=29
-          dd=dd+ndays
-
-       elseif(dd>ndays)then
-          dd=dd-ndays
-          mm=mm+1
-          if(mm>12)then
-             mm=1
-             yy=yy+1
-          endif
-
-       else
-          exit
-       endif
-    enddo
-
-    ctime=dble(yy*10000+mm*100+dd)+dayfrac
-
-  end function HYMAP3_calendar_time
 
 end subroutine HYMAP3_model
