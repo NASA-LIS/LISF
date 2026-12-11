@@ -45,6 +45,7 @@ subroutine HYMAP3_model(n, mis, nx, ny, yr, mo, da, hr, mn, ss, &
   use HYMAP3_routingMod
   use LIS_coreMod
   use LIS_mpiMod
+  use LIS_timeMgrMod, only: LIS_routing_calendar_time
 
   implicit none
 
@@ -257,10 +258,7 @@ subroutine HYMAP3_model(n, mis, nx, ny, yr, mo, da, hr, mn, ss, &
 
   do it=1,maxi
      dt1=real(mindt*it-dt)
-
-     time=dble(yr*10000+mo*100+da) +&
-          (dble(hr)+(dble(mn)+(dble(ss)+dt1)/60.)/60.)/24.
-
+     time=LIS_routing_calendar_time(yr,mo,da,hr,mn,ss,dt1)
      call HYMAP3_model_core(n,it,mis,nseqall,nz,time,        &
           mindt,flowmap,linres,evapflag,                     &
           resopflag,floodflag,dwiflag,                       &

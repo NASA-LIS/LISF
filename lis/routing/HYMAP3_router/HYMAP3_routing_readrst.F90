@@ -26,6 +26,7 @@ subroutine HYMAP3_routing_readrst
 ! !USES:
   use ESMF
   use HYMAP3_routingMod, only : HYMAP3_routing_struc
+  use HYMAP3_vectorRestartMod, only: HYMAP3_vector_verify_restart
   use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   use LIS_coreMod
   use LIS_fileIOMod
@@ -105,6 +106,9 @@ subroutine HYMAP3_routing_readrst
         call LIS_verify(status, "Error opening file "//&
              trim(HYMAP3_routing_struc(n)%rstfile))
 #endif
+        ! Native vector restarts must match permanent IDs,
+        ! connectivity and local HYMAP_grid_area before loading any state.
+        call HYMAP3_vector_verify_restart(n,ftn)
         if(HYMAP3_routing_struc(n)%useens.eq.0) then
            call HYMAP3_readvar_restart(ftn,n,&
                 HYMAP3_routing_struc(n)%rivsto,&
@@ -118,7 +122,6 @@ subroutine HYMAP3_routing_readrst
            call HYMAP3_readvar_restart(ftn,n,&
                 HYMAP3_routing_struc(n)%bsfsto,&
                 "BSFSTO")
-           !ag(13Jan2021)
            !write out variables below if flowtype is not kinematic wave
            if(HYMAP3_routing_struc(n)%flowtype/=1)then
               call HYMAP3_readvar_restart(ftn,n,&
@@ -134,7 +137,6 @@ subroutine HYMAP3_routing_readrst
                    HYMAP3_routing_struc(n)%flddph_pre,&
                    "FLDDPH_PRE")
            endif
-           !ag (27Apr2020)
            !urban drainage storage
            if(HYMAP3_routing_struc(n)%flowtype==4)then
               call HYMAP3_readvar_restart(ftn,n,&
@@ -144,7 +146,6 @@ subroutine HYMAP3_routing_readrst
                    HYMAP3_routing_struc(n)%drout,&
                    "DROUT")
            endif
-           !ag(8Sep2022)
            !bifurcation outflow previous time step
            if(HYMAP3_routing_struc(n)%bifflag==1)then
               call HYMAP3_readbif_restart(ftn,n,&
@@ -164,7 +165,6 @@ subroutine HYMAP3_routing_readrst
            call HYMAP3_readvar_restart_ens(ftn,n,&
                 HYMAP3_routing_struc(n)%bsfsto,&
                 "BSFSTO")
-           !ag(13Jan2021)
            !write out variables below if flowtype is not kinematic wave
            if(HYMAP3_routing_struc(n)%flowtype/=1)then
               call HYMAP3_readvar_restart_ens(ftn,n,&
@@ -180,7 +180,6 @@ subroutine HYMAP3_routing_readrst
                    HYMAP3_routing_struc(n)%flddph_pre,&
                    "FLDDPH_PRE")
            endif
-           !ag (27Apr2020)
            !urban drainage storage
            if(HYMAP3_routing_struc(n)%flowtype==4)then
               call HYMAP3_readvar_restart_ens(ftn,n,&
@@ -190,7 +189,6 @@ subroutine HYMAP3_routing_readrst
                    HYMAP3_routing_struc(n)%drout,&
                    "DROUT")
            endif
-           !ag(8Sep2022)
            !bifurcation outflow previous time step
            if(HYMAP3_routing_struc(n)%bifflag==1)then
               call HYMAP3_readbif_restart_ens(ftn,n,&
@@ -229,7 +227,7 @@ subroutine HYMAP3_readvar_restart(ftn, n, var, varname)
 ! !ARGUMENTS:
   integer, intent(in)   :: ftn
   integer, intent(in)   :: n
-  real, intent(inout)   :: var(LIS_rc%nroutinggrid(n))
+  real, intent(inout)   :: var(HYMAP3_routing_struc(n)%nseqall)
   character(len=*), intent(in) :: varname
 
 ! !DESCRIPTION:
@@ -260,12 +258,17 @@ subroutine HYMAP3_readvar_restart(ftn, n, var, varname)
        'Error in nf90_get_var in HYMAP3_readvar_restart')
 #endif
 
-  do i=1,LIS_rc%nroutinggrid(n)
-     ix = HYMAP3_routing_struc(n)%seqx(i)
-     iy = HYMAP3_routing_struc(n)%seqy(i)
-     ix1 = ix + LIS_ews_halo_ind(n,LIS_localPet+1) -1
-     iy1 = iy + LIS_nss_halo_ind(n,LIS_localPet+1) -1
-     var(i)  = gtmp(HYMAP3_routing_struc(n)%sindex(ix1,iy1))
+  do i=1,HYMAP3_routing_struc(n)%nseqall
+     if(HYMAP3_routing_struc(n)%catchment_active)then
+        ! Restart uses permanent global river ID.
+        var(i)=gtmp(HYMAP3_routing_struc(n)%network%local2gl(i))
+     else
+        ix = HYMAP3_routing_struc(n)%seqx(i)
+        iy = HYMAP3_routing_struc(n)%seqy(i)
+        ix1 = ix + LIS_ews_halo_ind(n,LIS_localPet+1) -1
+        iy1 = iy + LIS_nss_halo_ind(n,LIS_localPet+1) -1
+        var(i) = gtmp(HYMAP3_routing_struc(n)%sindex(ix1,iy1))
+     endif
   enddo
 
   deallocate(gtmp)
@@ -290,7 +293,7 @@ subroutine HYMAP3_readvar_restart_ens(ftn, n, var, varname)
 ! !ARGUMENTS:
   integer, intent(in)   :: ftn
   integer, intent(in)   :: n
-  real, intent(inout)   :: var(LIS_rc%nroutinggrid(n), &
+  real, intent(inout)   :: var(HYMAP3_routing_struc(n)%nseqall, &
        LIS_rc%nensem(n))
   character(len=*), intent(in) :: varname
 
@@ -321,15 +324,21 @@ subroutine HYMAP3_readvar_restart_ens(ftn, n, var, varname)
   call LIS_verify(status, &
        'Error in nf90_get_var in HYMAP3_readvar_restart_ens')
 #endif
-  do i=1,LIS_rc%nroutinggrid(n)
+  do i=1,HYMAP3_routing_struc(n)%nseqall
      do m=1,LIS_rc%nensem(n)
-        ix = HYMAP3_routing_struc(n)%seqx(i)
-        iy = HYMAP3_routing_struc(n)%seqy(i)
-        ix1 = ix + LIS_ews_halo_ind(n,LIS_localPet+1) -1
-        iy1 = iy + LIS_nss_halo_ind(n,LIS_localPet+1) -1
-
-        var(i,m)  = gtmp(m + &
-             (HYMAP3_routing_struc(n)%sindex(ix1,iy1)-1)*LIS_rc%nensem(n))
+        if(HYMAP3_routing_struc(n)%catchment_active)then
+           ! Maintain global river-index restart ordering.
+           var(i,m)=gtmp(m + &
+                (HYMAP3_routing_struc(n)%network%local2gl(i)-1)* &
+                LIS_rc%nensem(n))
+        else
+           ix = HYMAP3_routing_struc(n)%seqx(i)
+           iy = HYMAP3_routing_struc(n)%seqy(i)
+           ix1 = ix + LIS_ews_halo_ind(n,LIS_localPet+1) -1
+           iy1 = iy + LIS_nss_halo_ind(n,LIS_localPet+1) -1
+           var(i,m)=gtmp(m + &
+                (HYMAP3_routing_struc(n)%sindex(ix1,iy1)-1)*LIS_rc%nensem(n))
+        endif
 
      enddo
   enddo

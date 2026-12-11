@@ -262,12 +262,8 @@ subroutine HYMAP2_model(n,mis,nx,ny,yr,mo,da,hr,mn,ss,&
   evpout=0. 
 
   do it=1,maxi
-    !call HYMAP2_date2frac(yr,mo,da,hr,mn,ss,real(dta(i)*(it-1)-dt),time)
     dt1=real(mindt*it-dt)
-
-    time=dble(yr*10000+mo*100+da) +&
-         (dble(hr)+(dble(mn)+(dble(ss)+dt1)/60.)/60.)/24.
-         
+    time=LIS_routing_calendar_time(yr,mo,da,hr,mn,ss,dt1)         
     call HYMAP2_model_core(n,it,mis,nseqall,nz,time,&
          mindt,flowmap,linres,evapflag, &
          resopflag,floodflag,dwiflag,                               &
