@@ -316,6 +316,13 @@ subroutine NoahMP401_main(n)
     real                        ::  xice_threshold
     integer                     ::  isice
     
+    if ( (LIS_rc%irrigation_type /= "none") .and. &
+         (NOAHMP401_struc(n)%run_opt == 5) ) then
+        write(LIS_logunit, *) &
+           "[ERR] Irrigation scheme and MMF are not compatible."
+        call LIS_endrun
+    endif
+
     allocate( tmp_sldpth( NOAHMP401_struc(n)%nsoil ) )
     allocate( tmp_shdfac_monthly( 12 ) )
     allocate( tmp_soilcomp( 8 ) )
