@@ -230,7 +230,7 @@ subroutine NoahMP401_main(n)
     real                 :: tmp_irb                ! bare net LW radiation [+ to atm] [W/m2]
     real                 :: tmp_tr                 ! transpiration [ to atm] [W/m2]
     real                 :: tmp_evc                ! canopy evaporation heat [to atm] [W/m2]
-    real                 :: tmp_fgev_pet, tmp_fcev_pet,tmp_fctr_pet
+    real                 :: tmp_fgev_pet, tmp_fcev_pet, tmp_fctr_pet
     real                 :: tmp_potevap
     real                 :: tmp_chleaf             ! leaf exchange coefficient [-]
     real                 :: tmp_chuc               ! under canopy exchange coefficient [-]
@@ -315,6 +315,10 @@ subroutine NoahMP401_main(n)
     ! local
     real                        ::  xice_threshold
     integer                     ::  isice
+
+    real, allocatable, dimension(:) :: tmp_fgev_pet_array, &
+                                       tmp_fcev_pet_array, &
+                                       tmp_fctr_pet_array
     
     if ( (LIS_rc%irrigation_type /= "none") .and. &
          (NOAHMP401_struc(n)%run_opt == 5) ) then
@@ -339,6 +343,9 @@ subroutine NoahMP401_main(n)
 #ifdef PARFLOW
     allocate( tmp_etrani( NOAHMP401_struc(n)%nsoil ) )
 #endif
+    allocate(tmp_fgev_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
+    allocate(tmp_fcev_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
+    allocate(tmp_fctr_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
 
     ! check NoahMP401 alarm. If alarm is ring, run model.
 
@@ -972,6 +979,9 @@ subroutine NoahMP401_main(n)
             noahmp401_struc(n)%noahmp401(t)%relsmc(:)  = tmp_relsmc(:)
             NOAHMP401_struc(n)%noahmp401(t)%infxs1rt  = tmp_infxs1rt(1,1)
             NOAHMP401_struc(n)%noahmp401(t)%soldrain1rt  = tmp_soldrain1rt(1,1)
+            tmp_fgev_pet_array(t) = tmp_fgev_pet
+            tmp_fcev_pet_array(t) = tmp_fcev_pet
+            tmp_fctr_pet_array(t) = tmp_fctr_pet
 #ifdef PARFLOW
             NOAHMP401_struc(n)%noahmp401(t)%wtrflx(1)    = (tmp_qinsur*1000.0) &
               - ((tmp_edir + tmp_etrani(1)))
@@ -1720,11 +1730,14 @@ subroutine NoahMP401_main(n)
             !PET
             !EMK...Calculate Potential Evapotranspiration, accounting for
             !missing data
-            if (tmp_fgev_pet == -9999 .or. tmp_fcev_pet == -9999 .or. &
-                 tmp_fctr_pet == -9999) then
+            if (tmp_fgev_pet_array(t) == -9999 .or. &
+                tmp_fcev_pet_array(t) == -9999 .or. &
+                tmp_fctr_pet_array(t) == -9999) then
                tmp_potevap = -9999
             else
-               tmp_potevap = tmp_fgev_pet + tmp_fcev_pet + tmp_fctr_pet
+               tmp_potevap = tmp_fgev_pet_array(t) + &
+                             tmp_fcev_pet_array(t) + &
+                             tmp_fctr_pet_array(t)
             end if
             call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_POTEVAP, &
                  value=(tmp_potevap), vlevel=1,unit="W m-2",&
@@ -1912,6 +1925,9 @@ subroutine NoahMP401_main(n)
     deallocate( tmp_snowliq )
     deallocate( tmp_smoiseq )
     deallocate( tmp_gecros_state )
+    deallocate( tmp_fgev_pet_array )
+    deallocate( tmp_fcev_pet_array )
+    deallocate( tmp_fctr_pet_array )
 #ifdef PARFLOW
     deallocate( tmp_etrani )
 #endif
