@@ -252,7 +252,9 @@ subroutine NoahMP401_main(n)
     real, dimension(1,1) :: tmp_soldrain1rt        ! extra output for WRF-HYDRO [m]
 #ifdef PARFLOW
     real                 :: tmp_qinsur             ! water input on soil surface [m/s]
-    real,allocatable     :: tmp_etrani(:)          ! evapotranspiration from soil layers [mm s-1]
+    real, allocatable     :: tmp_etrani(:)          ! evapotranspiration from soil layers [mm s-1]
+    real, allocatable, dimension(:)   :: tmp_qinsur_array
+    real, allocatable, dimension(:,:) :: tmp_etrani_array
 #endif
 
     ! TML: Debugging term to print model variables if set to 1.
@@ -340,12 +342,15 @@ subroutine NoahMP401_main(n)
     allocate( tmp_snowliq( NOAHMP401_struc(n)%nsnow ) )
     allocate( tmp_smoiseq( NOAHMP401_struc(n)%nsoil ) )
     allocate( tmp_gecros_state( 60 ) )
-#ifdef PARFLOW
-    allocate( tmp_etrani( NOAHMP401_struc(n)%nsoil ) )
-#endif
     allocate(tmp_fgev_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
     allocate(tmp_fcev_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
     allocate(tmp_fctr_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
+#ifdef PARFLOW
+    allocate( tmp_etrani( NOAHMP401_struc(n)%nsoil ) )
+    allocate( tmp_qinsur_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
+    allocate( tmp_etrani_array( LIS_rc%npatch(n, LIS_rc_lsm_index), &
+                                NOAHMP401_struc(n)%nsoil ) )
+#endif
 
     ! check NoahMP401 alarm. If alarm is ring, run model.
 
@@ -983,6 +988,8 @@ subroutine NoahMP401_main(n)
             tmp_fcev_pet_array(t) = tmp_fcev_pet
             tmp_fctr_pet_array(t) = tmp_fctr_pet
 #ifdef PARFLOW
+            tmp_qinsur_array(t) = tmp_qinsur
+            tmp_etrani_array(t,:) = tmp_etrani(:)
             NOAHMP401_struc(n)%noahmp401(t)%wtrflx(1)    = (tmp_qinsur*1000.0) &
               - ((tmp_edir + tmp_etrani(1)))
             do i=2, NOAHMP401_struc(n)%nsoil
@@ -1884,13 +1891,13 @@ subroutine NoahMP401_main(n)
 
 #ifdef PARFLOW
             ! output variable: qinsur (unit=kg/m2). ***  water input on soil surface
-            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QINSUR, value = (tmp_qinsur*1000.0), &
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QINSUR, value = (tmp_qinsur_array(t)*1000.0), &
                                               vlevel=1, unit="kg m-2 s-1", direction="DN", surface_type = LIS_rc%lsm_index)
 
             ! output variable: etrani (unit=kg/m2). ***  evapotranspiration from soil layers
             ! output variable: wtrflx (unit=kg/m2). ***  total water flux
             do i=1, NOAHMP401_struc(n)%nsoil
-                call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_ETRANI, value = tmp_etrani(i), &
+                call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_ETRANI, value = tmp_etrani_array(t,i), &
                                               vlevel=i, unit="kg m-2 s-1", direction="UP", surface_type = LIS_rc%lsm_index)
                 call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_WTRFLX, value = NOAHMP401_struc(n)%noahmp401(t)%wtrflx(i), &
                                               vlevel=i, unit="kg m-2 s-1", direction="DN", surface_type = LIS_rc%lsm_index)
@@ -1930,6 +1937,8 @@ subroutine NoahMP401_main(n)
     deallocate( tmp_fctr_pet_array )
 #ifdef PARFLOW
     deallocate( tmp_etrani )
+    deallocate( tmp_qinsur_array )
+    deallocate( tmp_etrani_array )
 #endif
 
     ! EMK...See if noahmp401_struc(n)%noahmp401(t)%tair_agl_min needs to be 
