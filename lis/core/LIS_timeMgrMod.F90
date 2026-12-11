@@ -69,6 +69,7 @@ module LIS_timeMgrMod
   PUBLIC :: LIS_twStartTime
   PUBLIC :: LIS_twStopTime
   PUBLIC :: LIS_twMidTime
+  PUBLIC :: LIS_routing_calendar_time
 !-----------------------------------------------------------------------------
 ! !PUBLIC TYPES:
 !-----------------------------------------------------------------------------
@@ -3749,5 +3750,44 @@ end subroutine LIS_registerAlarm
     end select
 
   end subroutine LIS_mon3char
+
+  ! Calendar-aware YYYYMMDD.fraction time for routing substeps
+  real*8 function LIS_routing_calendar_time(yr,mo,da,hr,mn,ss,dt1) result(ctime)
+    implicit none
+
+    integer, intent(in) :: yr,mo,da,hr,mn,ss
+    real*8, intent(in) :: dt1
+
+    type(ESMF_Time) :: etime, shifted_time
+    type(ESMF_TimeInterval) :: offset
+    integer :: yy,mm,dd,shift,status
+    real*8 :: seconds,dayfrac
+
+    seconds=dble(hr)*3600.d0+dble(mn)*60.d0+dble(ss)+dt1
+    shift=floor(seconds/86400.d0)
+    dayfrac=(seconds-dble(shift)*86400.d0)/86400.d0
+
+    yy=yr
+    mm=mo
+    dd=da
+
+    ! Use LIS's Gregorian calendar when the day changes
+    if(shift/=0)then
+       call ESMF_TimeSet(etime,yy=yr,mm=mo,dd=da, &
+            calendar=LIS_calendar,rc=status)
+       call LIS_verify(status,'ESMF_TimeSet failed in routing calendar')
+
+       call ESMF_TimeIntervalSet(offset,d=shift,rc=status)
+       call LIS_verify(status,'ESMF_TimeIntervalSet failed in routing calendar')
+
+       shifted_time=etime+offset
+
+       call ESMF_TimeGet(shifted_time,yy=yy,mm=mm,dd=dd,rc=status)
+       call LIS_verify(status,'ESMF_TimeGet failed in routing calendar')
+    endif
+
+    ctime=dble(yy*10000+mm*100+dd)+dayfrac
+
+  end function LIS_routing_calendar_time
 
 end module LIS_timeMgrMod
