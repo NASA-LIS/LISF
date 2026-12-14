@@ -41,7 +41,8 @@ subroutine HYMAP2_model(n,mis,nx,ny,yr,mo,da,hr,mn,ss,&
   use HYMAP2_routingMod
   use LIS_mpiMod
   use LIS_coreMod
-  
+  use LIS_timemgrMod, only: LIS_routing_calendar_time
+
   implicit none
 
   real,    intent(in)    :: dt                    !time step length [s]

@@ -44,6 +44,7 @@ subroutine HYMAP3_model(n, mis, nx, ny, yr, mo, da, hr, mn, ss, &
   use HYMAP3_modelMod
   use HYMAP3_routingMod
   use LIS_coreMod
+  use LIS_logMod, only: LIS_logunit
   use LIS_mpiMod
   use LIS_timeMgrMod, only: LIS_routing_calendar_time
 
