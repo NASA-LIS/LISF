@@ -15,6 +15,7 @@ CONTAINS
                                 RIVERCOND ,RIVERBED ,EQWTD   ,PEXP                   ,& !in
                                 SMOIS     ,SH2OXY   ,SMCWTD  ,WTD  ,QRF              ,& !inout
                                 DEEPRECH  ,QSPRING  ,QSLAT   ,QRFS ,QSPRINGS  ,RECH  ,& !inout
+                                relsmc, & ! out
                                 ids,ide, jds,jde, kds,kde,                    &
                                 ims,ime, jms,jme, kms,kme,                    &
                                 its,ite, jts,jte, kts,kte                     )
@@ -74,6 +75,8 @@ CONTAINS
     REAL,    DIMENSION( ims:ime, jms:jme )                     , &
          &   INTENT(OUT)      ::                            QRF, &  !groundwater - river water flux
                                                         QSPRING     !water springing at the surface from groundwater convergence in the column
+    REAL,     DIMENSION( ims:ime , 1:nsoil, jms:jme ), &
+         &    INTENT(OUT)   ::                          relsmc
 
 !LOCAL  
   
@@ -217,7 +220,8 @@ CALL LATERALFLOW(ISLTYP,WTD,QLAT,FDEPTH,TOPO,LANDMASK,DELTAT,AREA       &
 !now update soil moisture
              SMOIS(I,1:NSOIL,J) = SMC(1:NSOIL)
              SH2OXY(I,1:NSOIL,J) = SH2O(1:NSOIL)
-
+             RELSMC(I,1:NSOIL,J) = (SMC(1:NSOIL) - SMCWLT) / &
+                                   (SMCMAX - SMCWLT)
            ELSE
            ! Set Cumulative Variables to Zero over Water (i.e. LANDMASK < 0)
                QLAT(I,J) = 0.

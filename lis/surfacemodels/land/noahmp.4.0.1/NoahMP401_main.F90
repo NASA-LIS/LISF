@@ -307,6 +307,7 @@ subroutine NoahMP401_main(n)
     real, allocatable :: pexp(:, :)
     real, allocatable :: qrf(:, :)
     real, allocatable :: qspring(:, :)
+    real, allocatable :: mmf_relsmc(:, :, :)
     
     ! local variables, need to be very careful 
     integer::                   ids,ide, jds,jde, kds,kde,                    &
@@ -1141,6 +1142,7 @@ subroutine NoahMP401_main(n)
             allocate(      xice(min_col:max_col, min_row:max_row))      ! P
             allocate(       qrf(min_col:max_col, min_row:max_row))      ! O groundwater - river water flux
             allocate(   qspring(min_col:max_col, min_row:max_row))      ! O water springing at the surface from groundwater convergence in the column
+            allocate(   mmf_relsmc(min_col:max_col, 1:NOAHMP401_struc(n)%nsoil, min_row:max_row))
 
             ! we may not run sub-grid tiling with MMF 
             
@@ -1239,6 +1241,7 @@ subroutine NoahMP401_main(n)
                                      rivercond ,riverbed ,eqwtd   ,pexp                   ,& !in
                                      smois     ,sh2oxy   ,smcwtd  ,wtd  ,qrf              ,& !inout
                                      deeprech  ,qspring  ,qslat   ,qrfs ,qsprings  ,rech  ,& !inout
+                                     mmf_relsmc, & ! out
                                      ids,ide, jds,jde, kds,kde,                    &
                                      ims,ime, jms,jme, kms,kme,                    &
                                      its,ite, jts,jte, kts,kte                     )
@@ -1291,6 +1294,7 @@ subroutine NoahMP401_main(n)
                     noahmp401_struc(n)%noahmp401(t)%qsprings    = qsprings(col,row)
                     noahmp401_struc(n)%noahmp401(t)%qrf         = qrf(col,row)
                     noahmp401_struc(n)%noahmp401(t)%qspring     = qspring(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%relsmc(:)      = mmf_relsmc(col, :, row)
                 enddo ! col loop
             enddo ! row loop
 
@@ -1322,6 +1326,7 @@ subroutine NoahMP401_main(n)
             deallocate(     xice)
             deallocate(      qrf)
             deallocate(  qspring)
+            deallocate(mmf_relsmc)
         endif ! if run MMF 
 
         ! write output 
@@ -1864,26 +1869,27 @@ subroutine NoahMP401_main(n)
                      vlevel=1,unit="kg m-2",direction="INC",           &
                      surface_type=LIS_rc%lsm_index)
 
+           tmp_relsmc(:) = noahmp401_struc(n)%noahmp401(t)%relsmc(:)
 ! David Mocko (10/29/2019) - Copy RELSMC calculation from Noah-3.X
-           do i = 1,NOAHMP401_struc(n)%nsoil
-              if (NOAHMP401_struc(n)%noahmp401(t)%relsmc(i).gt.1.0) then
-                 NOAHMP401_struc(n)%noahmp401(t)%relsmc(i) = 1.0
+           do i = 1, NOAHMP401_struc(n)%nsoil
+              if (tmp_relsmc(i).gt.1.0) then
+                 tmp_relsmc(i) = 1.0
               endif
-              if (NOAHMP401_struc(n)%noahmp401(t)%relsmc(i).lt.0.01) then
-                 NOAHMP401_struc(n)%noahmp401(t)%relsmc(i) = 0.01
+              if (tmp_relsmc(i).lt.0.01) then
+                 tmp_relsmc(i) = 0.01
               endif
 
 ! J.Case (9/11/2014) -- Set relative soil moisture to missing (LIS_rc%udef)
 ! if the vegetation type is urban class.
               if (NOAHMP401_struc(n)%noahmp401(t)%vegetype.eq.tmp_urban_vegetype) then
-                 NOAHMP401_struc(n)%noahmp401(t)%relsmc(i) = LIS_rc%udef
+                 tmp_relsmc(i) = LIS_rc%udef
               endif
               call LIS_diagnoseSurfaceOutputVar(n,t,LIS_MOC_RELSMC,vlevel=i, &
-                       value=NOAHMP401_struc(n)%noahmp401(t)%relsmc(i),unit='-',direction="-",surface_type=LIS_rc%lsm_index)
-              if (NOAHMP401_struc(n)%noahmp401(t)%relsmc(i).eq.LIS_rc%udef) then
-                 tempval = NOAHMP401_struc(n)%noahmp401(t)%relsmc(i)
+                       value=tmp_relsmc(i),unit='-',direction="-",surface_type=LIS_rc%lsm_index)
+              if (tmp_relsmc(i).eq.LIS_rc%udef) then
+                 tempval = tmp_relsmc(i)
               else
-                 tempval = NOAHMP401_struc(n)%noahmp401(t)%relsmc(i)*100.0
+                 tempval = tmp_relsmc(i)*100.0
               endif
               call LIS_diagnoseSurfaceOutputVar(n,t,LIS_MOC_RELSMC,vlevel=i, &
                        value=tempval,unit='%',direction="-",surface_type=LIS_rc%lsm_index)
