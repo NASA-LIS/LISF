@@ -449,6 +449,7 @@ module NoahMP401_module
         real               :: eqwtd      !SW for MMF
         real               :: riverbed   !SW for MMF
         real               :: rivercond  !SW for MMF 
+        real               :: pexp
         real               :: qrf        !MMF output SW for MMF
         real               :: qspring    !MMF output, SW 
         real               :: rechclim   !SW 

@@ -267,6 +267,7 @@ subroutine NoahMP401_dump_restart(n, ftn, wformat)
     integer :: eqwtd_ID
     integer :: rivercond_ID
     integer :: riverbed_ID
+    integer :: pexp_ID
     integer :: qslat_ID
     integer :: qrfs_ID
     integer :: qsprings_ID
@@ -834,25 +835,32 @@ subroutine NoahMP401_dump_restart(n, ftn, wformat)
             NOAHMP401_struc(n)%noahmp401(t)%eqwtd = NOAHMP401_struc(n)%eqwtd(cidx, ridx)
             NOAHMP401_struc(n)%noahmp401(t)%riverbed = NOAHMP401_struc(n)%riverbed(cidx, ridx)
             NOAHMP401_struc(n)%noahmp401(t)%rivercond = NOAHMP401_struc(n)%rivercond(cidx, ridx)
+            NOAHMP401_struc(n)%noahmp401(t)%pexp = NOAHMP401_struc(n)%pexp(cidx, ridx)
         enddo
 
 
         call LIS_writeHeader_restart(ftn, n, dimID, eqwtd_ID, "EQWTD", &
-                                     "soil moisture content in the layer to the water table when deep", &
+                                     "equilibrium water table depth (m)", &
                                      "-", vlevels=1, valid_min=-99999.0, valid_max=99999.0)
         call LIS_writevar_restart(ftn, n, LIS_rc%lsm_index, NOAHMP401_struc(n)%noahmp401%eqwtd, &
                                      varid=eqwtd_ID, dim=1, wformat=wformat)
 
         call LIS_writeHeader_restart(ftn, n, dimID, rivercond_ID, "RIVERCOND", &
-                                     "soil moisture content in the layer to the water table when deep", &
+                                     "river conductance", &
                                      "-", vlevels=1, valid_min=-99999.0, valid_max=99999.0)
         call LIS_writevar_restart(ftn, n, LIS_rc%lsm_index, NOAHMP401_struc(n)%noahmp401%rivercond, &
                                      varid=rivercond_ID, dim=1, wformat=wformat)
 
         call LIS_writeHeader_restart(ftn, n, dimID, riverbed_ID, "RIVERBED", &
-                                     "soil moisture content in the layer to the water table when deep", &
+                                     "river bed depth (m)", &
                                      "-", vlevels=1, valid_min=-99999.0, valid_max=99999.0)
         call LIS_writevar_restart(ftn, n, LIS_rc%lsm_index, NOAHMP401_struc(n)%noahmp401%riverbed, &
                                      varid=riverbed_ID, dim=1, wformat=wformat)
+
+        call LIS_writeHeader_restart(ftn, n, dimID, pexp_ID, "PEXP", &
+                                     "constant factor for river conductance", &
+                                     "-", vlevels=1, valid_min=-99999.0, valid_max=99999.0)
+        call LIS_writevar_restart(ftn, n, LIS_rc%lsm_index, NOAHMP401_struc(n)%noahmp401%pexp, &
+                                     varid=pexp_ID, dim=1, wformat=wformat)
     endif
 end subroutine NoahMP401_dump_restart

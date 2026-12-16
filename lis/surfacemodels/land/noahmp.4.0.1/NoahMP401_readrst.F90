@@ -453,6 +453,8 @@ subroutine NoahMP401_readrst()
                                          varname="RIVERCOND", wformat=wformat)
                 call LIS_readvar_restart(ftn, n, LIS_rc%lsm_index, NOAHMP401_struc(n)%noahmp401%riverbed, &
                                          varname="RIVERBED", wformat=wformat)
+                call LIS_readvar_restart(ftn, n, LIS_rc%lsm_index, NOAHMP401_struc(n)%noahmp401%pexp, &
+                                         varname="PEXP", wformat=wformat)
                 do t=1, LIS_rc%npatch(n, LIS_rc%lsm_index)
                     col = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%col
                     row = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%row
@@ -462,6 +464,7 @@ subroutine NoahMP401_readrst()
                     NOAHMP401_struc(n)%eqwtd(cidx, ridx) = NOAHMP401_struc(n)%noahmp401(t)%eqwtd
                     NOAHMP401_struc(n)%riverbed(cidx, ridx) = NOAHMP401_struc(n)%noahmp401(t)%riverbed
                     NOAHMP401_struc(n)%rivercond(cidx, ridx) = NOAHMP401_struc(n)%noahmp401(t)%rivercond
+                    NOAHMP401_struc(n)%pexp(cidx, ridx) = NOAHMP401_struc(n)%noahmp401(t)%pexp
                 enddo
 
             endif
