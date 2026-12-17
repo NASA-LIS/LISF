@@ -39,6 +39,7 @@ subroutine NoahMP401_main(n)
     use NoahMP401_lsmMod
     use LIS_irrigationMod, only: LIS_irrig_state
     use IRRIGATION_MODULE
+    use module_sf_noahmp_groundwater_401, only : WTABLE_mmf_noahmp
 
     implicit none
 ! !ARGUMENTS:
@@ -48,7 +49,7 @@ subroutine NoahMP401_main(n)
     real                 :: dt
     real                 :: lat, lon
     real                 :: tempval
-    integer              :: row, col, tid
+    integer              :: row, col, tid, ridx, cidx
     integer              :: year, month, day, hour, minute, second
     logical              :: alarmCheck
 
@@ -229,7 +230,7 @@ subroutine NoahMP401_main(n)
     real                 :: tmp_irb                ! bare net LW radiation [+ to atm] [W/m2]
     real                 :: tmp_tr                 ! transpiration [ to atm] [W/m2]
     real                 :: tmp_evc                ! canopy evaporation heat [to atm] [W/m2]
-    real                 :: tmp_fgev_pet, tmp_fcev_pet,tmp_fctr_pet
+    real                 :: tmp_fgev_pet, tmp_fcev_pet, tmp_fctr_pet
     real                 :: tmp_potevap
     real                 :: tmp_chleaf             ! leaf exchange coefficient [-]
     real                 :: tmp_chuc               ! under canopy exchange coefficient [-]
@@ -251,8 +252,13 @@ subroutine NoahMP401_main(n)
     real, dimension(1,1) :: tmp_soldrain1rt        ! extra output for WRF-HYDRO [m]
 #ifdef PARFLOW
     real                 :: tmp_qinsur             ! water input on soil surface [m/s]
-    real,allocatable     :: tmp_etrani(:)          ! evapotranspiration from soil layers [mm s-1]
+    real, allocatable     :: tmp_etrani(:)          ! evapotranspiration from soil layers [mm s-1]
+    real, allocatable, dimension(:)   :: tmp_qinsur_array
+    real, allocatable, dimension(:,:) :: tmp_etrani_array
 #endif
+
+    ! TML: Debugging term to print model variables if set to 1.
+    integer                 :: tmp_printdebug              ! print model output if true
 
         !ag (05Jan2021)
     real                 :: tmp_rivsto
@@ -264,9 +270,65 @@ subroutine NoahMP401_main(n)
     character*3 :: fnest
     REAL, PARAMETER:: LVH2O = 2.501000E+6 ! Latent heat for evapo for water  
 
-    ! HKB --irrigation variables
+    ! irrigation variables
     type(irrigation_model) :: IM
     integer                :: croptype
+
+    !!!! MMF scheme 
+    integer :: min_row, max_row, min_col, max_col, nsoil
+    integer               :: isurban  ! urban type 
+    real                  :: wtddt    ! 
+    real                  :: ddz      ! 
+    real                  :: totwater, deltat 
+    integer, allocatable  :: isltyp(:, :)   ! soil type 
+    integer, allocatable  :: ivgtyp(:, :)   ! vegetation type 
+    real, allocatable  :: smoiseq(:, :, :)  ! equilibrium soil moisture content [m3/m3]
+    real, allocatable  :: dzs(:)            ! thickness of soil layers [m]
+    real, allocatable  :: fdepth(:, :)      ! efolding depth for transmissivity (m) 
+    real, allocatable  :: area(:, :)        ! grid cell area in m^2 ? 
+    real, allocatable  :: topo(:, :)
+    real, allocatable  :: eqwtd(:, :)
+    real, allocatable  :: riverbed(:, :) 
+    real, allocatable  :: rivercond(:, :)
+    real, allocatable  :: rechclim(:,:)
+
+    !inout  
+    real, allocatable :: smois(:, :, :)   ! SMC
+    real, allocatable :: sh2oxy(:, :, :)  ! SH2O 
+    real, allocatable :: wtd(:, :)        ! the depth to water table [m]
+    real, allocatable :: smcwtd(:, :)     ! soil moisture between bottom of the soil and the water table [m3/m3]
+    real, allocatable :: deeprech(:, :)   ! 
+    real, allocatable :: qslat(:, :)      ! lateral flow
+    real, allocatable :: qrfs(:, :)
+    real, allocatable :: qsprings(:, :)
+    real, allocatable :: rech(:, :)       ! groundwater recharge (net vertical flux across the water table), positive up
+    real, allocatable :: xland(:, :)          ! XLAND     ! =2 ocean; =1 land/seaice
+    real, allocatable :: xice(:, :)           ! sea ice fraction 
+    real, allocatable :: pexp(:, :)
+    real, allocatable :: qrf(:, :)
+    real, allocatable :: qspring(:, :)
+    real, allocatable :: mmf_relsmc(:, :, :)
+    
+    ! local variables, need to be very careful 
+    integer::                   ids,ide, jds,jde, kds,kde,                    &
+                                ims,ime, jms,jme, kms,kme,                    &
+                                its,ite, jts,jte, kts,kte 
+    
+    integer :: tmp_row, tmp_col 
+    ! local
+    real                        ::  xice_threshold
+    integer                     ::  isice
+
+    real, allocatable, dimension(:) :: tmp_fgev_pet_array, &
+                                       tmp_fcev_pet_array, &
+                                       tmp_fctr_pet_array
+    
+    if ( (LIS_rc%irrigation_type /= "none") .and. &
+         (NOAHMP401_struc(n)%run_opt == 5) ) then
+        write(LIS_logunit, *) &
+           "[ERR] Irrigation scheme and MMF are not compatible."
+        call LIS_endrun
+    endif
 
     allocate( tmp_sldpth( NOAHMP401_struc(n)%nsoil ) )
     allocate( tmp_shdfac_monthly( 12 ) )
@@ -281,8 +343,14 @@ subroutine NoahMP401_main(n)
     allocate( tmp_snowliq( NOAHMP401_struc(n)%nsnow ) )
     allocate( tmp_smoiseq( NOAHMP401_struc(n)%nsoil ) )
     allocate( tmp_gecros_state( 60 ) )
+    allocate(tmp_fgev_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
+    allocate(tmp_fcev_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
+    allocate(tmp_fctr_pet_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
 #ifdef PARFLOW
     allocate( tmp_etrani( NOAHMP401_struc(n)%nsoil ) )
+    allocate( tmp_qinsur_array( LIS_rc%npatch(n, LIS_rc%lsm_index) ))
+    allocate( tmp_etrani_array( LIS_rc%npatch(n, LIS_rc_lsm_index), &
+                                NOAHMP401_struc(n)%nsoil ) )
 #endif
 
     ! check NoahMP401 alarm. If alarm is ring, run model.
@@ -306,6 +374,15 @@ subroutine NoahMP401_main(n)
             col = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%col
             lat = LIS_domain(n)%grid(LIS_domain(n)%gindex(col, row))%lat
             lon = LIS_domain(n)%grid(LIS_domain(n)%gindex(col, row))%lon
+
+            ! TML print statement for model debugging.
+            tmp_printdebug = 0
+            if (row .eq. 12) then
+                if (col .eq. 25) then
+                    tmp_printdebug = 1
+                    !print *, "PRINTED DEBUG VARIABLES ON"
+                endif
+            endif
 
             ! retrieve forcing data from NOAHMP401_struc(n)%noahmp401(t) and assign to local variables
             ! tair: air temperature
@@ -332,9 +409,9 @@ subroutine NoahMP401_main(n)
             tmp_lwdown     = NOAHMP401_struc(n)%noahmp401(t)%lwdown / NOAHMP401_struc(n)%forc_count
 
             ! prcp: total precipitation (rainfall+snowfall)
-            ! Both Noah-MP-3.6 and Noah-MP-4.0.1 require total precipitation as forcing input.
-            ! In Noah-MP-3.6, the forcing is required to be precipitation rate [kg m-2 sec-1].
-            ! In Noah-MP-4.0.1, the forcing is required to be precipitation amount [kg m-2].
+            ! Both NoahMP-3.6.1 and NoahMP-4.0.1 requires total precipitation as forcing input.
+            ! In LIS/NoahMP-3.6.1, the input forcing is total precipitation [mm], but in
+            ! LIS/NoahMP-4.0.1, the forcing data provides precipitation rate [mm/s] !!!
 
             ! T. Lahmers: Correct total precip for cases when model time step > forcing timestep. 
             ! Edit suggested by D. Mocko and K. Arsenault
@@ -783,6 +860,7 @@ subroutine NoahMP401_main(n)
                                    tmp_sfcheadrt         , & 
                                    tmp_infxs1rt          , &
                                    tmp_soldrain1rt         & ! out   - extra output for WRF-HYDRO [m]
+                                   ,tmp_printdebug         & ! TML: Added debug print statement
 #ifdef PARFLOW
                                    ,tmp_qinsur             & ! out  - water input on soil surface [m/s]
                                    ,tmp_etrani             & ! out  - evapotranspiration from soil layers [mm s-1]
@@ -815,6 +893,7 @@ subroutine NoahMP401_main(n)
             NOAHMP401_struc(n)%noahmp401(t)%qsnow           = tmp_qsnow
             NOAHMP401_struc(n)%noahmp401(t)%wslake          = tmp_wslake
             NOAHMP401_struc(n)%noahmp401(t)%zwt             = tmp_zwt
+            NOAHMP401_struc(n)%noahmp401(t)%wtd             = tmp_zwt      !!! wtd should be the same as zwt 
             NOAHMP401_struc(n)%noahmp401(t)%wa              = tmp_wa
             NOAHMP401_struc(n)%noahmp401(t)%wt              = tmp_wt
             NOAHMP401_struc(n)%noahmp401(t)%tsno(:)         = tmp_tsno(:)
@@ -899,9 +978,19 @@ subroutine NoahMP401_main(n)
             NOAHMP401_struc(n)%noahmp401(t)%chuc      = tmp_chuc
             NOAHMP401_struc(n)%noahmp401(t)%chv2      = tmp_chv2
             NOAHMP401_struc(n)%noahmp401(t)%chb2      = tmp_chb2
+            !SW
+            noahmp401_struc(n)%noahmp401(t)%subsnow    = tmp_subsnow
+            noahmp401_struc(n)%noahmp401(t)%qsnbot     = tmp_qsnbot
+            noahmp401_struc(n)%noahmp401(t)%pah        = tmp_pah
+            noahmp401_struc(n)%noahmp401(t)%relsmc(:)  = tmp_relsmc(:)
             NOAHMP401_struc(n)%noahmp401(t)%infxs1rt  = tmp_infxs1rt(1,1)
             NOAHMP401_struc(n)%noahmp401(t)%soldrain1rt  = tmp_soldrain1rt(1,1)
+            tmp_fgev_pet_array(t) = tmp_fgev_pet
+            tmp_fcev_pet_array(t) = tmp_fcev_pet
+            tmp_fctr_pet_array(t) = tmp_fctr_pet
 #ifdef PARFLOW
+            tmp_qinsur_array(t) = tmp_qinsur
+            tmp_etrani_array(t,:) = tmp_etrani(:)
             NOAHMP401_struc(n)%noahmp401(t)%wtrflx(1)    = (tmp_qinsur*1000.0) &
               - ((tmp_edir + tmp_etrani(1)))
             do i=2, NOAHMP401_struc(n)%nsoil
@@ -919,15 +1008,6 @@ subroutine NoahMP401_main(n)
                tmp_q2sat = 0.622*tmp_es/(tmp_psurf-(1.-0.622)*tmp_es)
                noahmp401_struc(n)%noahmp401(t)%rhmin = tmp_qair / tmp_q2sat
             endif
-
-            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_RHMIN, &
-             value=noahmp401_struc(n)%noahmp401(t)%rhmin, &
-             vlevel=1, unit="-", direction="-",&
-             surface_type=LIS_rc%lsm_index)
-            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_RHMIN, &
-             value=(100.*noahmp401_struc(n)%noahmp401(t)%rhmin), &
-             vlevel=1, unit="%", direction="-",&
-             surface_type=LIS_rc%lsm_index)
 
            ! Sprinkler Irrigation added water needs to be removed - HKB
            ! Paddy Irrigation recycle runoff QRI
@@ -989,6 +1069,277 @@ subroutine NoahMP401_main(n)
                endif    ! Flood
                !-- Runoff Recycling Irrigation end
             endif   ! irrigation
+        enddo ! end of tile (t) loop, for Noah-MP physics 
+        
+        !!! MMF scheme, SW 
+        if(NOAHMP401_struc(n)%run_opt .eq. 5) then
+            ! determine nrow, ncol 
+            min_row = noahmp401_struc(n)%row_min
+            max_row = noahmp401_struc(n)%row_max
+            min_col = noahmp401_struc(n)%col_min
+            max_col = noahmp401_struc(n)%col_max 
+            !do t = 1, LIS_rc%npatch(n, LIS_rc%lsm_index)
+            !    dt = LIS_rc%ts
+            !    row = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%row
+            !    col = LIS_surface(n, LIS_rc%lsm_index)%tile(t)%col
+            !    min_row = min(min_row, row)
+            !    max_row = max(max_row, row) 
+            !    min_col = min(min_col, col)
+            !    max_col = max(max_col, col) 
+            !enddo 
+            
+            !print *, 'max row'
+            !print *, max_row 
+            !print *, 'max col'
+            !print *, max_col
+            ims = min_col 
+            ime = max_col
+            jms = min_row
+            jme = max_row 
+            ids = min_col 
+            ide = max_col
+            jds = min_row
+            jde = max_row
+            its = min_col 
+            ite = max_col
+            jts = min_row
+            jte = max_row 
+
+            kds = 1 
+            kde = 1 
+            kms = 1 
+            kme = 2 
+            kts = 1 
+            kte = 2 
+            nsoil = NOAHMP401_struc(n)%nsoil
+
+            ! assume i corresponds to col and j corresponds to row
+            ! this assumption should not matter to results
+            allocate(    fdepth(min_col:max_col, min_row:max_row))      ! P
+            allocate(      area(min_col:max_col, min_row:max_row))      ! P
+            allocate(      topo(min_col:max_col, min_row:max_row))      ! P
+            allocate(     eqwtd(min_col:max_col, min_row:max_row))      ! P 
+            allocate(      pexp(min_col:max_col, min_row:max_row))      ! P
+            allocate(  riverbed(min_col:max_col, min_row:max_row))      ! P
+            allocate( rivercond(min_col:max_col, min_row:max_row))      ! P
+            allocate(  rechclim(min_col:max_col, min_row:max_row))      ! P
+            
+            allocate(    isltyp(min_col:max_col, min_row:max_row))      ! P
+            allocate(    ivgtyp(min_col:max_col, min_row:max_row))      ! P
+
+            allocate(   smoiseq(min_col:max_col, 1:NOAHMP401_struc(n)%nsoil, min_row:max_row)) ! S
+            allocate(     smois(min_col:max_col, 1:NOAHMP401_struc(n)%nsoil, min_row:max_row)) ! S
+            allocate(    sh2oxy(min_col:max_col, 1:NOAHMP401_struc(n)%nsoil, min_row:max_row)) ! S
+            allocate(   dzs(NOAHMP401_struc(n)%nsoil))                  ! P
+            allocate(       wtd(min_col:max_col, min_row:max_row))      ! S
+            allocate(    smcwtd(min_col:max_col, min_row:max_row))      ! S
+            allocate(  deeprech(min_col:max_col, min_row:max_row))      ! S recharge to or from the water table when deep [m]
+            allocate(     qslat(min_col:max_col, min_row:max_row))      ! S cumulative term of qlat 
+            allocate(      qrfs(min_col:max_col, min_row:max_row))      ! S cumulative term of groundwater-river water flux
+            allocate(  qsprings(min_col:max_col, min_row:max_row))      ! S cumulative term of water springing at the surface from groundwater convergence in the column
+            allocate(      rech(min_col:max_col, min_row:max_row))      ! S recharge to or from the water table when shallow [m] (diagnostic)
+            allocate(     xland(min_col:max_col, min_row:max_row))      ! P
+            allocate(      xice(min_col:max_col, min_row:max_row))      ! P
+            allocate(       qrf(min_col:max_col, min_row:max_row))      ! O groundwater - river water flux
+            allocate(   qspring(min_col:max_col, min_row:max_row))      ! O water springing at the surface from groundwater convergence in the column
+            allocate(   mmf_relsmc(min_col:max_col, 1:NOAHMP401_struc(n)%nsoil, min_row:max_row))
+
+            ! we may not run sub-grid tiling with MMF 
+            
+            ! land, ice, sea ice setup 
+            xland(:,:)     = 1.0 ! the grid is fully filled with land 
+            xice(:,:)      = 0.0 ! ice fraction is 0
+            xice_threshold = 0.5 ! be consistent with hrldas 
+            isice          = 100 ! this number should not be one of vegetation type id 
+            isurban        = LIS_rc%urbanclass  ! be consistent with hrldas 
+            ! soil layer thickness 
+            dzs(:) = tmp_sldpth(:) 
+            
+            do row = min_row, max_row
+                do col = min_col, max_col
+                    t = NOAHMP401_struc(n)%rct_idx(col,row) ! rct_idx is col x row TML 
+                    if(t .eq. LIS_rc%udef) then ! undefined for land, but maybe still valid for MMF 
+                        xland(col,row)     = 2 ! 2 is used for the undefined grid cells in the HRLDAS test case 
+                        isltyp(col,row)    = NOAHMP401_struc(n)%soil2d(col,row)  ! required by MMF, soil2d is col x row TML  
+                        ivgtyp(col,row)    = NOAHMP401_struc(n)%vege2d(col,row)  ! vege2d is col x row TML 
+                    else
+                        ! soil type 
+                        isltyp(col,row)    = NOAHMP401_struc(n)%noahmp401(t)%soiltype 
+                        ! vegetation type 
+                        ivgtyp(col,row)    = NOAHMP401_struc(n)%noahmp401(t)%vegetype
+                        ! soil moisture
+                        smois(col, :, row)   = NOAHMP401_struc(n)%noahmp401(t)%smc(:)
+                        sh2oxy(col, :, row)  = NOAHMP401_struc(n)%noahmp401(t)%sh2o(:) 
+                        smoiseq(col, :, row) = NOAHMP401_struc(n)%noahmp401(t)%smoiseq(:)
+                        smcwtd(col, row)     = NOAHMP401_struc(n)%noahmp401(t)%smcwtd
+                        deeprech(col, row)   = NOAHMP401_struc(n)%noahmp401(t)%deeprech
+                        rechclim(col, row)   = NOAHMP401_struc(n)%noahmp401(t)%rechclim
+                        wtd(col,row)         = noahmp401_struc(n)%noahmp401(t)%wtd
+
+                        rech(col,row)        = noahmp401_struc(n)%noahmp401(t)%rech
+                        qslat(col,row)       = noahmp401_struc(n)%noahmp401(t)%qslat
+                        qrfs(col,row)        = noahmp401_struc(n)%noahmp401(t)%qrfs   
+                        qsprings(col,row)    = noahmp401_struc(n)%noahmp401(t)%qsprings 
+                        qrf(col,row)         = noahmp401_struc(n)%noahmp401(t)%qrf
+                        qspring(col,row)     = noahmp401_struc(n)%noahmp401(t)%qspring
+
+                    endif
+                    
+                    if(isltyp(col,row) .eq. 14) then
+                        smcwtd(col, row) = 1.0
+                        wtd(col,row) = 0.0 
+                    endif
+
+                    ! MMF parameters may be needed for undefined grid cells 
+                    ridx = row - NOAHMP401_struc(n)%row_min + 1
+                    cidx = col - NOAHMP401_struc(n)%col_min + 1
+                    fdepth(col,row)    = NOAHMP401_struc(n)%fdepth(cidx, ridx)    !! all variables col x row TML 
+                    topo(col,row)      = NOAHMP401_struc(n)%topo(cidx, ridx)
+                    area(col,row)      = NOAHMP401_struc(n)%area(cidx, ridx)
+                    riverbed(col,row)  = NOAHMP401_struc(n)%riverbed(cidx, ridx)
+                    eqwtd(col,row)     = NOAHMP401_struc(n)%eqwtd(cidx, ridx)
+                    rivercond(col,row) = NOAHMP401_struc(n)%rivercond(cidx, ridx)
+                    rechclim(col,row)  = NOAHMP401_struc(n)%rechclim(cidx, ridx)
+                    pexp(col,row)      = NOAHMP401_struc(n)%pexp(cidx, ridx)
+                enddo ! col loop
+            enddo ! row loop
+            
+            wtddt = LIS_rc%ts/60.0 ! time step in minutes? 
+
+            !print*, 'WTABLE_mmf_noahmp Initial Values'
+            !print*, 'FDEPTH = ',fdepth(25,12)
+            !print*, 'AREA = ',area(25,12)
+            !print*, 'TOPO = ',topo(25,12)
+            !print*, 'ISURBAN = ',isurban(25,12)
+            !print*, 'IVGTYP = ',ivgtyp(25,12)
+            !print*, 'RIVERCOND = ',rivercond(25,12)
+            !print*, 'RIVERBED = ',riverbed(25,12)
+            !print*, 'EQWTD = ',eqwtd(25,12)
+            !print*, 'PEXP = ',pexp(25,12)
+            !print*, 'SMC-1 = ',smois(25,1,12)
+            !print*, 'SMC-2 = ',smois(25,2,12)
+            !print*, 'SMC-3 = ',smois(25,3,12)
+            !print*, 'SMC-4 = ',smois(25,4,12)
+            !print*, 'SH2O-1 = ',sh2oxy(25,1,12)
+            !print*, 'SH2O-2 = ',sh2oxy(25,2,12)
+            !print*, 'SH2O-3 = ',sh2oxy(25,3,12)
+            !print*, 'SH2O-4 = ',sh2oxy(25,4,12)
+            !print*, 'SMCWTD = ',smcwtd(25,12)
+            !print*, 'WTD = ',wtd(25,12)
+            !print*, 'QRF = ',qrf(25,12)
+            !print*, 'DEEPRECH = ',deeprech(25,12)
+            !print*, 'QSPRING = ',qspring(25,12)
+            !print*, 'QSLAT = ',qslat(25,12)
+            !print*, 'QRFS = ',qrfs(25,12)
+            !print*, 'QSPRINGS = ',qsprings(25,12)
+            !print*, 'RECH = ',rech(25,12)
+
+            !!! call MMF physics 
+            call  WTABLE_mmf_noahmp (nsoil     ,xland    ,xice    ,xice_threshold  ,isice ,& !in
+                                     isltyp    ,smoiseq  ,dzs     ,wtddt                  ,& !in
+                                     fdepth    ,area     ,topo    ,isurban ,ivgtyp        ,& !in
+                                     rivercond ,riverbed ,eqwtd   ,pexp                   ,& !in
+                                     smois     ,sh2oxy   ,smcwtd  ,wtd  ,qrf              ,& !inout
+                                     deeprech  ,qspring  ,qslat   ,qrfs ,qsprings  ,rech  ,& !inout
+                                     mmf_relsmc, & ! out
+                                     ids,ide, jds,jde, kds,kde,                    &
+                                     ims,ime, jms,jme, kms,kme,                    &
+                                     its,ite, jts,jte, kts,kte                     )
+
+            !print*, 'WTABLE_mmf_noahmp Final Values'
+            !print*, 'FDEPTH = ',fdepth(25,12)
+            !print*, 'AREA = ',area(25,12)
+            !print*, 'TOPO = ',topo(25,12)
+            !print*, 'ISURBAN = ',isurban(25,12)
+            !print*, 'IVGTYP = ',ivgtyp(25,12)
+            !print*, 'RIVERCOND = ',rivercond(25,12)
+            !print*, 'RIVERBED = ',riverbed(25,12)
+            !print*, 'EQWTD = ',eqwtd(25,12)
+            !print*, 'PEXP = ',pexp(25,12)
+            !print*, 'SMC-1 = ',smois(25,1,12)
+            !print*, 'SMC-2 = ',smois(25,2,12)
+            !print*, 'SMC-3 = ',smois(25,3,12)
+            !print*, 'SMC-4 = ',smois(25,4,12)
+            !print*, 'SH2O-1 = ',sh2oxy(25,1,12)
+            !print*, 'SH2O-2 = ',sh2oxy(25,2,12)
+            !print*, 'SH2O-3 = ',sh2oxy(25,3,12)
+            !print*, 'SH2O-4 = ',sh2oxy(25,4,12)
+            !print*, 'SMCWTD = ',smcwtd(25,12)
+            !print*, 'WTD = ',wtd(25,12)
+            !print*, 'QRF = ',qrf(25,12)
+            !print*, 'DEEPRECH = ',deeprech(25,12)
+            !print*, 'QSPRING = ',qspring(25,12)
+            !print*, 'QSLAT = ',qslat(25,12)
+            !print*, 'QRFS = ',qrfs(25,12)
+            !print*, 'QSPRINGS = ',qsprings(25,12)
+            !print*, 'RECH = ',rech(25,12)
+
+            ! get state and output 
+            do row = min_row, max_row
+                do col = min_col, max_col
+                    NOAHMP401_struc(n)%eqwtd(col, row) = eqwtd(col,row)
+
+                    t = NOAHMP401_struc(n)%rct_idx(col,row) ! rct_idx is row major, Shugong Wang 
+                    if (t .eq. LIS_rc%udef)  cycle 
+                    noahmp401_struc(n)%noahmp401(t)%smc(:)      = smois(col, :, row)
+                    noahmp401_struc(n)%noahmp401(t)%sh2o(:)     = sh2oxy(col, :, row)
+                    noahmp401_struc(n)%noahmp401(t)%smoiseq(:)  = smoiseq(col, :, row)
+                    noahmp401_struc(n)%noahmp401(t)%smcwtd      = smcwtd(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%wtd         = wtd(col,row)  !TML added wtd and zwt.
+                    noahmp401_struc(n)%noahmp401(t)%zwt         = wtd(col,row)  !Same variable...
+                    noahmp401_struc(n)%noahmp401(t)%deeprech    = deeprech(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%rech        = rech(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%qslat       = qslat(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%qrfs        = qrfs(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%qsprings    = qsprings(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%qrf         = qrf(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%qspring     = qspring(col,row)
+                    noahmp401_struc(n)%noahmp401(t)%relsmc(:)      = mmf_relsmc(col, :, row)
+                enddo ! col loop
+            enddo ! row loop
+
+            ! free memory
+            deallocate(   fdepth)
+            deallocate(     area)
+            deallocate(     topo)
+            deallocate(    eqwtd)
+            deallocate(     pexp)
+            deallocate( riverbed)
+            deallocate(rivercond)
+            deallocate( rechclim)
+            
+            deallocate(   isltyp)
+            deallocate(   ivgtyp)
+
+            deallocate(  smoiseq)
+            deallocate(    smois)
+            deallocate(   sh2oxy)
+            deallocate(  dzs)   
+            deallocate(      wtd)
+            deallocate(   smcwtd)
+            deallocate( deeprech)
+            deallocate(    qslat)
+            deallocate(     qrfs)
+            deallocate( qsprings)
+            deallocate(     rech)
+            deallocate(    xland)
+            deallocate(     xice)
+            deallocate(      qrf)
+            deallocate(  qspring)
+            deallocate(mmf_relsmc)
+        endif ! if run MMF 
+
+        ! write output 
+        do t = 1, LIS_rc%npatch(n, LIS_rc%lsm_index)
+
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_RHMIN, &
+             value=noahmp401_struc(n)%noahmp401(t)%rhmin, &
+             vlevel=1, unit="-", direction="-",&
+             surface_type=LIS_rc%lsm_index)
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_RHMIN, &
+             value=(100.*noahmp401_struc(n)%noahmp401(t)%rhmin), &
+             vlevel=1, unit="%", direction="-",&
+             surface_type=LIS_rc%lsm_index)
 
             ![ 1] output variable: tsk (unit=K  ). ***  surface radiative temperature
             call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_RADT, value = NOAHMP401_struc(n)%noahmp401(t)%tsk, &
@@ -1014,7 +1365,8 @@ subroutine NoahMP401_main(n)
             call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_ALBEDO, value = NOAHMP401_struc(n)%noahmp401(t)%albedo, &
                                               vlevel=1, unit="-", direction="-", surface_type = LIS_rc%lsm_index)
 
-            if (tmp_albedo.ne.LIS_rc%udef) tmp_albedo = tmp_albedo * 100.0
+            !if (tmp_albedo.ne.LIS_rc%udef) tmp_albedo = tmp_albedo * 100.0
+            if (NOAHMP401_struc(n)%noahmp401(t)%albedo .ne. LIS_rc%udef) tmp_albedo = NOAHMP401_struc(n)%noahmp401(t)%albedo * 100.0
 
             call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_ALBEDO, value = tmp_albedo, &
                                               vlevel=1, unit="%", direction="-", surface_type = LIS_rc%lsm_index)
@@ -1390,11 +1742,14 @@ subroutine NoahMP401_main(n)
             !PET
             !EMK...Calculate Potential Evapotranspiration, accounting for
             !missing data
-            if (tmp_fgev_pet == -9999 .or. tmp_fcev_pet == -9999 .or. &
-                 tmp_fctr_pet == -9999) then
+            if (tmp_fgev_pet_array(t) == -9999 .or. &
+                tmp_fcev_pet_array(t) == -9999 .or. &
+                tmp_fctr_pet_array(t) == -9999) then
                tmp_potevap = -9999
             else
-               tmp_potevap = tmp_fgev_pet + tmp_fcev_pet + tmp_fctr_pet
+               tmp_potevap = tmp_fgev_pet_array(t) + &
+                             tmp_fcev_pet_array(t) + &
+                             tmp_fctr_pet_array(t)
             end if
             call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_POTEVAP, &
                  value=(tmp_potevap), vlevel=1,unit="W m-2",&
@@ -1421,11 +1776,13 @@ subroutine NoahMP401_main(n)
 
             ! Code added by Zhuo Wang on 02/28/2019
             ![ 92] output variable: qsnbot (unit=kg m-2 s-1). ***  melting water out of snow bottom 
-            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QSM, value = tmp_qsnbot, &
+            !call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QSM, value = tmp_qsnbot, &
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QSM, value = NOAHMP401_struc(n)%noahmp401(t)%qsnbot, &
                   vlevel=1, unit="kg m-2 s-1", direction="S2L", surface_type = LIS_rc%lsm_index)
 
             ![ 93] output variable: subsnow (unit=kg m-2 s-1). ***  snow sublimation 
-            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_SUBSNOW, value = tmp_subsnow, &
+            !call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_SUBSNOW, value = tmp_subsnow, &
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_SUBSNOW, value = NOAHMP401_struc(n)%noahmp401(t)%subsnow, &
                   vlevel=1, unit="kg m-2 s-1", direction="-", surface_type = LIS_rc%lsm_index)
 
             ![ 94] output variable: AvgSurfT (unit=K). *** average surface temperature 
@@ -1442,10 +1799,12 @@ subroutine NoahMP401_main(n)
                             (NOAHMP401_struc(n)%noahmp401(t)%canliq  + &
                              NOAHMP401_struc(n)%noahmp401(t)%canice)
             endif
+            
             do i = 1,NOAHMP401_struc(n)%nsoil
                TWS_out = TWS_out +                                     &
                       (NOAHMP401_struc(n)%noahmp401(t)%smc(i)  *       &
-                      tmp_sldpth(i)*LIS_CONST_RHOFW)
+                      !tmp_sldpth(i)*lis_const_rhofw)
+                      NOAHMP401_struc(n)%sldpth(i)*lis_const_rhofw)
             enddo
             if (NOAHMP401_struc(n)%noahmp401(t)%wa.ge.0.0) then
                TWS_out = TWS_out + NOAHMP401_struc(n)%noahmp401(t)%wa
@@ -1455,8 +1814,29 @@ subroutine NoahMP401_main(n)
 
             ![ 96] Qa - Advective energy - Heat transferred to a snow cover by rain
             !         - (unit=W m-2) - added by David Mocko
-            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QA, value = tmp_pah, &
+            !call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QA, value = tmp_pah, &
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QA, value = NOAHMP401_struc(n)%noahmp401(t)%pah, &
                   vlevel=1, unit="W m-2",direction="DN",surface_type=LIS_rc%lsm_index)
+
+            ![ 97] Qslat - Accumulated Lateral Flow (for MMF Groundwater) - (unit=mm) 
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QSLAT, value = NOAHMP401_struc(n)%noahmp401(t)%qslat, &
+                  vlevel=1, unit="mm", direction="-", surface_type = LIS_rc%lsm_index)
+
+            ![ 98] Qsprings - Accumulated Seeping Water (for MMF Groundwater) - (unit=mm) 
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QSPRINGS, value = NOAHMP401_struc(n)%noahmp401(t)%qsprings, &
+                  vlevel=1, unit="mm", direction="-", surface_type = LIS_rc%lsm_index)
+
+            ![ 99] Qrfs - Accumulated Flux From Groundwater to Rivers (for MMF Groundwater) - (unit=mm) 
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QRFS, value = NOAHMP401_struc(n)%noahmp401(t)%qrfs, &
+                  vlevel=1, unit="mm", direction="-", surface_type = LIS_rc%lsm_index)
+
+            ![ 100] Wtd - Water Table Depth (for MMF Groundwater) - (unit=m) 
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_WTD, value = NOAHMP401_struc(n)%noahmp401(t)%wtd, &
+                  vlevel=1, unit="m", direction="-", surface_type = LIS_rc%lsm_index)
+
+            ![ 101] Rech - Accumulated Recharge (for MMF Groundwater) - (unit=mm) 
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_RECH, value = NOAHMP401_struc(n)%noahmp401(t)%rech, &
+                  vlevel=1, unit="mm", direction="-", surface_type = LIS_rc%lsm_index)
 
 ! Added water balance change terms - David Mocko
             endsm = 0.0
@@ -1489,8 +1869,9 @@ subroutine NoahMP401_main(n)
                      vlevel=1,unit="kg m-2",direction="INC",           &
                      surface_type=LIS_rc%lsm_index)
 
+           tmp_relsmc(:) = noahmp401_struc(n)%noahmp401(t)%relsmc(:)
 ! David Mocko (10/29/2019) - Copy RELSMC calculation from Noah-3.X
-           do i = 1,tmp_nsoil
+           do i = 1, NOAHMP401_struc(n)%nsoil
               if (tmp_relsmc(i).gt.1.0) then
                  tmp_relsmc(i) = 1.0
               endif
@@ -1500,7 +1881,7 @@ subroutine NoahMP401_main(n)
 
 ! J.Case (9/11/2014) -- Set relative soil moisture to missing (LIS_rc%udef)
 ! if the vegetation type is urban class.
-              if (tmp_vegetype.eq.tmp_urban_vegetype) then
+              if (NOAHMP401_struc(n)%noahmp401(t)%vegetype.eq.tmp_urban_vegetype) then
                  tmp_relsmc(i) = LIS_rc%udef
               endif
               call LIS_diagnoseSurfaceOutputVar(n,t,LIS_MOC_RELSMC,vlevel=i, &
@@ -1516,13 +1897,13 @@ subroutine NoahMP401_main(n)
 
 #ifdef PARFLOW
             ! output variable: qinsur (unit=kg/m2). ***  water input on soil surface
-            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QINSUR, value = (tmp_qinsur*1000.0), &
+            call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_QINSUR, value = (tmp_qinsur_array(t)*1000.0), &
                                               vlevel=1, unit="kg m-2 s-1", direction="DN", surface_type = LIS_rc%lsm_index)
 
             ! output variable: etrani (unit=kg/m2). ***  evapotranspiration from soil layers
             ! output variable: wtrflx (unit=kg/m2). ***  total water flux
             do i=1, NOAHMP401_struc(n)%nsoil
-                call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_ETRANI, value = tmp_etrani(i), &
+                call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_ETRANI, value = tmp_etrani_array(t,i), &
                                               vlevel=i, unit="kg m-2 s-1", direction="UP", surface_type = LIS_rc%lsm_index)
                 call LIS_diagnoseSurfaceOutputVar(n, t, LIS_MOC_WTRFLX, value = NOAHMP401_struc(n)%noahmp401(t)%wtrflx(i), &
                                               vlevel=i, unit="kg m-2 s-1", direction="DN", surface_type = LIS_rc%lsm_index)
@@ -1557,8 +1938,13 @@ subroutine NoahMP401_main(n)
     deallocate( tmp_snowliq )
     deallocate( tmp_smoiseq )
     deallocate( tmp_gecros_state )
+    deallocate( tmp_fgev_pet_array )
+    deallocate( tmp_fcev_pet_array )
+    deallocate( tmp_fctr_pet_array )
 #ifdef PARFLOW
     deallocate( tmp_etrani )
+    deallocate( tmp_qinsur_array )
+    deallocate( tmp_etrani_array )
 #endif
 
     ! EMK...See if noahmp401_struc(n)%noahmp401(t)%tair_agl_min needs to be 
