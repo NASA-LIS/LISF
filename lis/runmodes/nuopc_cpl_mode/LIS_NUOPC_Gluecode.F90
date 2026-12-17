@@ -10,6 +10,7 @@
 #define FILENAME "LIS_NUOPC_Gluecode.F90"
 #define MODNAME "LIS_NUOPC_Gluecode"
 #include "LIS_NUOPC_Macros.h"
+#include "LIS_plugins.h"
 
 #ifndef GSM_EXTLND
 #ifdef ESMF_TRACE
@@ -1602,21 +1603,27 @@ contains
 
           if (LIS_FieldList(fIndex)%directConn) then
             if (LIS_rc%lsm.eq."Noah.3.3") then
-              call LIS_CopyToNoah_3_3(field=importField, &
+#ifdef SM_NOAH_3_3
+               call LIS_CopyToNoah_3_3(field=importField, &
                 stdName=LIS_FieldList(fIndex)%stdName, &
                 nest=nest,missing=missing,rc=rc)
-              if(ESMF_STDERRORCHECK(rc)) return
+               if(ESMF_STDERRORCHECK(rc)) return
+#endif
             else if (LIS_rc%lsm.eq."NoahMP.3.6") then
+#ifdef SM_NOAHMP_3_6
               call LIS_CopyToNoahMP_3_6(field=importField, &
                 stdName=LIS_FieldList(fIndex)%stdName, &
                 nest=nest,missing=missing,rc=rc)
               if(ESMF_STDERRORCHECK(rc)) return
-            else if (LIS_rc%lsm.eq."Noah-MP.4.0.1") then
+#endif
+           else if (LIS_rc%lsm.eq."Noah-MP.4.0.1") then
+#ifdef SM_NOAHMP_4_0_1
               call LIS_CopyToNoahMP_4_0_1(field=importField, &
                 stdName=LIS_FieldList(fIndex)%stdName, &
                 nest=nest,missing=missing,rc=rc)
               if(ESMF_STDERRORCHECK(rc)) return
-            else
+#endif
+           else
               call ESMF_LogSetError(ESMF_RC_NOT_IMPL, &
                 msg="Direct coupling is not implemented for "//trim(LIS_rc%lsm), &
                 line=__LINE__, file=FILENAME, rcToReturn=rc)
