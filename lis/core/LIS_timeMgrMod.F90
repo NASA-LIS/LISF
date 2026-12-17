@@ -69,6 +69,7 @@ module LIS_timeMgrMod
   PUBLIC :: LIS_twStartTime
   PUBLIC :: LIS_twStopTime
   PUBLIC :: LIS_twMidTime
+  PUBLIC :: LIS_routing_calendar_time
 !-----------------------------------------------------------------------------
 ! !PUBLIC TYPES:
 !-----------------------------------------------------------------------------
@@ -3749,5 +3750,45 @@ end subroutine LIS_registerAlarm
     end select
 
   end subroutine LIS_mon3char
+
+  ! Calendar-aware YYYYMMDD.fraction time for routing substeps
+  real*8 function LIS_routing_calendar_time(yr,mo,da,hr,mn,ss,dt1) &
+       result(ctime)
+
+    implicit none
+
+    ! Arguments
+    integer, intent(in) :: yr,mo,da,hr,mn,ss
+    real*8, intent(in) :: dt1
+
+    ! Locals
+    type(ESMF_Time) :: time_init, time_final
+    type(ESMF_TimeInterval) :: offset
+    integer :: yy, mm, dd, h, m, s, ms, rc
+    real*8 :: dayfrac
+
+    ! Calculate adjusted date and time
+    call ESMF_TimeSet(time_init, yy=yr, mm=mo, dd=da, h=hr, m=mn, s=ss, &
+         calendar=LIS_calendar, rc=rc)
+    call LIS_verify(rc,'ESMF_TimeSet failed in LIS_routing_calendar_time')
+
+    call ESMF_TimeIntervalSet(offset, s_r8=dt1, rc=rc)
+    call LIS_verify(rc, &
+         'ESMF_TimeIntervalSet failed in LIS_routing_calendar_time')
+
+    time_final = time_init + offset
+    call ESMF_TimeGet(time_final, yy=yy, mm=mm, dd=dd, h=h, m=m, s=s, &
+         ms=ms, rc=rc)
+    call LIS_verify(rc, &
+         'ESMF_TimeGet failed in LIS_routing_calendar_time')
+
+    ! Calculate fractional day
+    dayfrac = (dble((h*3600) + (m*60) + s) + (ms*1.d-3)) / 86400.d0
+    dayfrac = dayfrac - dble(floor(dayfrac))
+
+    ! Encode in real*8 variable
+    ctime=dble((yy*10000) + (mm*100) + dd) + dayfrac
+
+  end function LIS_routing_calendar_time
 
 end module LIS_timeMgrMod

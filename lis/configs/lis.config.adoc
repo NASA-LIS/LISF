@@ -11849,6 +11849,110 @@ HYMAP3 localization weight map: ./input/localization_map/distance_map_full_ohio_
 ....
 
 
+`HYMAP3 routing network MPI option:` selects the MPI communication
+algorithm for HyMAP-3. This entry is optional; the default is `1`.
+
+Acceptable values are:
+
+|====
+|Value | Description
+|0 | Legacy routing communication for gridded rectangular decomposition
+|1 | Optimized river-network communication (default)
+|====
+
+Catchment-based decomposition and native vector routing require option `1`.
+
+`HYMAP3 processor decomposition:` selects how routing elements are assigned
+to MPI processes. This entry is optional; the default is `rectangular`.
+
+Acceptable values are:
+
+|====
+|Value | Description
+|rectangular | Original rectangular processor decomposition (default)
+|catchment | River-network-based catchment decomposition
+|====
+
+The `catchment` option requires
+`HYMAP3 routing network MPI option: 1`. The `rectangular` option remains
+available for gridded HyMAP-3 runs.
+
+`HYMAP3 catchment decomposition preview:` enables a non-activating
+catchment-decomposition diagnostic when set to `1`. The default is `0`.
+This option does not itself change processor ownership or activate
+catchment routing; use `HYMAP3 processor decomposition: catchment`
+to select the active catchment decomposition. Acceptable values are
+`0` (disabled) and `1` (enabled).
+
+`HYMAP3 decomposition diagnostics:` controls logging of processor loads
+and cross-processor river connections. The default is `1` (enabled).
+Set to `0` to suppress these diagnostics. This setting does not affect
+the routing equations.
+
+`HYMAP3 decomposition NetCDF output:` controls writing of NetCDF
+processor-decomposition maps. The default is `0` (disabled); set to `1`
+to enable the maps. The output records processor assignment and
+cross-processor river-link information.
+
+`HYMAP3 decomposition NetCDF directory:` specifies the directory for
+NetCDF decomposition diagnostics. The default is `.` (the LIS working
+directory). The directory must already exist. This entry is used when
+`HYMAP3 decomposition NetCDF output:` is `1`.
+
+`HYMAP3 vector input file:` specifies a one-dimensional NetCDF HyMAP-3
+parameter file. When this entry is omitted, HyMAP-3 reads its original
+gridded parameter fields. When supplied, native vector input requires
+`HYMAP3 processor decomposition: catchment` and
+`HYMAP3 routing network MPI option: 1`.
+
+Native vector runs currently require a single ensemble member, NetCDF
+output, and bundled history output. Some optional routing operators that
+use rectangular grid indices are not supported in native vector mode.
+The area-constrained LIS runoff mapping uses the local element-area
+parameter `HYMAP_grid_area`, not the cumulative upstream drainage area
+`HYMAP_drain_area`.
+
+.Example _lis.config_ entries for gridded catchment routing
+....
+HYMAP3 routing network MPI option: 1
+HYMAP3 processor decomposition: catchment
+HYMAP3 decomposition diagnostics: 1
+HYMAP3 decomposition NetCDF output: 0
+....
+
+.Example _lis.config_ entries for native vector routing
+....
+HYMAP3 vector input file: ./hymap_input_1d.nc
+HYMAP3 processor decomposition: catchment
+HYMAP3 routing network MPI option: 1
+....
+
+
+
+`HYMAP3 maximum river slope:`, `HYMAP3 minimum backwater slope:`, and
+`HYMAP3 maximum floodplain slope:` specify three local-inertia slope
+limits. Each entry is optional; when omitted, HyMAP-3 uses the following
+defaults:
+
+|====
+|Configuration entry | Default | Earlier LISF value
+|`HYMAP3 maximum river slope:` | `1.0` | `1.0`
+|`HYMAP3 minimum backwater slope:` | `-1.e-3` | `-1.e-5`
+|`HYMAP3 maximum floodplain slope:` | `1.0` | `1.e-5`
+|====
+
+Values must be finite. The maximum river and floodplain slopes must be
+strictly positive; the minimum backwater slope must be zero or negative.
+To restore the three slope limits used by earlier LISF releases, specify:
+
+.Example _lis.config_ entries for the earlier slope limits
+....
+HYMAP3 maximum river slope: 1.0
+HYMAP3 minimum backwater slope: -1.e-5
+HYMAP3 maximum floodplain slope: 1.e-5
+....
+
+
 [[sssec_nldasrouting,NLDAS routing]]
 ==== NLDAS routing
 

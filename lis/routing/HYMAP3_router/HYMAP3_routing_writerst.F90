@@ -33,6 +33,7 @@ subroutine HYMAP3_routing_writerst(n)
 
   use ESMF
   use HYMAP3_routingMod
+  use HYMAP3_vectorRestartMod, only: HYMAP3_vector_annotate_restart
   use LIS_constantsMod, only: LIS_CONST_PATH_LEN
   use LIS_coreMod
   use LIS_fileIOMod
@@ -86,6 +87,8 @@ subroutine HYMAP3_routing_writerst(n)
      call HYMAP3_dump_restart(n, ftn)
 
      if (LIS_masterproc) then
+        ! Add permanent vector IDs/geometry to native restarts.
+        call HYMAP3_vector_annotate_restart(n,ftn)
 #if (defined USE_NETCDF3 || defined USE_NETCDF4)
         status = nf90_close(ftn)
         call LIS_verify(status, &
@@ -142,10 +145,8 @@ subroutine HYMAP3_dump_restart(n, ftn)
   integer :: rivdph_pre_ID
   integer :: fldout_pre_ID
   integer :: flddph_pre_ID
-  !ag (27Apr2020)
   integer :: drsto_ID
   integer :: drout_ID
-  !ag(8Sep2022)
   integer :: bifout_pre_ID
   integer :: dimID_bif(1)
 
@@ -189,7 +190,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
        "FLDDPH_PRE", &
        "flood depth pre", &
        "-", 1, -99999.0, 99999.0)
-!ag (27Apr2020)
+
   if(HYMAP3_routing_struc(n)%flowtype==4)then
      call HYMAP3_writeHeader_restart(ftn, n, dimID, drsto_ID, "DRSTO", &
           "urban drainage storage", &
@@ -198,7 +199,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
           "urban drainage discharge", &
           "-", 1, -99999.0, 99999.0)
   endif
-  !ag(8Sep2022)
+
   !bifurcation outflow previous time step
   if(HYMAP3_routing_struc(n)%bifflag==1)then
      call HYMAP3_writeHeader_restart(ftn, n, dimID_bif, bifout_pre_ID, &
@@ -235,7 +236,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
      call HYMAP3_writevar_restart(ftn,n, &
           HYMAP3_routing_struc(n)%flddph_pre, &
           flddph_pre_ID)
-     !ag (27Apr2020)
+
      !urban drainage storage
      if(HYMAP3_routing_struc(n)%flowtype==4)then
         call HYMAP3_writevar_restart(ftn,n, &
@@ -245,7 +246,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
              HYMAP3_routing_struc(n)%drout, &
              drout_ID)
      endif
-     !ag(8Sep2022)
+
      !bifurcation outflow previous time step
      if(HYMAP3_routing_struc(n)%bifflag==1)then
         call HYMAP3_writebif_restart(ftn,n, &
@@ -278,7 +279,7 @@ subroutine HYMAP3_dump_restart(n, ftn)
      call HYMAP3_writevar_restart_ens(ftn,n, &
           HYMAP3_routing_struc(n)%flddph_pre, &
           flddph_pre_ID)
-     !ag (27Apr2020)
+
      !urban drainage storage
      if(HYMAP3_routing_struc(n)%flowtype==4)then
         call HYMAP3_writevar_restart_ens(ftn,n, &
@@ -289,7 +290,6 @@ subroutine HYMAP3_dump_restart(n, ftn)
              drout_ID)
      endif
 
-     !ag(8Sep2022)
      !bifurcation outflow previous time step
      if(HYMAP3_routing_struc(n)%bifflag==1)then
         call HYMAP3_writebif_restart_ens(ftn,n, &
@@ -350,26 +350,30 @@ subroutine HYMAP3_writeGlobalHeader_restart(ftn, n,&
         call LIS_verify(nf90_def_dim(ftn,'ntiles',&
              LIS_rc%glbnroutinggrid(n),&
              dimID(1)),&
-             'nf90_def_dim failed for ntiles in HYMAP3_writeGlobalHeader_restart')
+             'nf90_def_dim failed for ntiles in ' // &
+             'HYMAP3_writeGlobalHeader_restart')
 
         if(HYMAP3_routing_struc(n)%bifflag==1)then
            call LIS_verify(nf90_def_dim(ftn,'nbif',&
                 HYMAP3_routing_struc(n)%nbif,&
                 dimID_bif(1)),&
-                'nf90_def_dim failed for nbif in HYMAP3_writeGlobalHeader_restart')
+                'nf90_def_dim failed for nbif in ' // &
+                'HYMAP3_writeGlobalHeader_restart')
         endif
 
      else
         call LIS_verify(nf90_def_dim(ftn,'ntiles',&
              LIS_rc%glbnroutinggrid(n)*LIS_rc%nensem(n),&
              dimID(1)),&
-             'nf90_def_dim failed for ntiles in HYMAP3_writeGlobalHeader_restart')
+             'nf90_def_dim failed for ntiles in ' // &
+             'HYMAP3_writeGlobalHeader_restart')
 
         if(HYMAP3_routing_struc(n)%bifflag==1)then
            call LIS_verify(nf90_def_dim(ftn,'nbif',&
                 HYMAP3_routing_struc(n)%nbif*LIS_rc%nensem(n),&
                 dimID_bif(1)),&
-                'nf90_def_dim failed for nbif in HYMAP3_writeGlobalHeader_restart')
+                'nf90_def_dim failed for nbif in ' // &
+                'HYMAP3_writeGlobalHeader_restart')
         endif
      endif
      call LIS_verify(nf90_put_att(ftn,NF90_GLOBAL,"missing_value", &
@@ -678,7 +682,7 @@ subroutine HYMAP3_writevar_restart(ftn, n, var, varid)
 ! !ARGUMENTS:
   integer, intent(in) :: ftn
   integer, intent(in) :: n
-  real, intent(in)    :: var(LIS_rc%nroutinggrid(n))
+  real, intent(in)    :: var(HYMAP3_routing_struc(n)%nseqall)
   integer, intent(in) :: varid
 
 ! !DESCRIPTION:
@@ -701,6 +705,21 @@ subroutine HYMAP3_writevar_restart(ftn, n, var, varid)
   integer           :: l,i,ix,iy,ix1,iy1
   integer :: ierr
 
+  ! Catchment vectors gather by global river ID;
+  ! the NetCDF restart layout remains identical to rectangular routing.
+  if(HYMAP3_routing_struc(n)%catchment_active)then
+     allocate(gtmp(LIS_rc%glbnroutinggrid(n)))
+     call HYMAP3_gather_tiles(n,var,gtmp)
+     if(LIS_masterproc)then
+#if (defined USE_NETCDF3 || defined USE_NETCDF4)
+        ierr=nf90_put_var(ftn,varid,gtmp,(/1/), &
+             (/LIS_rc%glbnroutinggrid(n)/))
+        call LIS_verify(ierr,'nf90_put_var failed for catchment restart')
+#endif
+     endif
+     deallocate(gtmp)
+     return
+  endif
   if(LIS_masterproc) then
      allocate(gtmp(LIS_rc%glbnroutinggrid(n)))
      allocate(gtmp1(LIS_rc%glbnroutinggrid(n)))
@@ -761,7 +780,7 @@ subroutine HYMAP3_writevar_restart_ens(ftn, n, var, varid)
 ! !ARGUMENTS:
   integer, intent(in) :: ftn
   integer, intent(in) :: n
-  real, intent(in)    :: var(LIS_rc%nroutinggrid(n),LIS_rc%nensem(n))
+  real, intent(in)    :: var(HYMAP3_routing_struc(n)%nseqall,LIS_rc%nensem(n))
   integer, intent(in) :: varid
 
 ! !DESCRIPTION:
@@ -780,11 +799,36 @@ subroutine HYMAP3_writevar_restart_ens(ftn, n, var, varid)
 !  \end{description}
 !EOP
   real, allocatable :: gtmp(:)
-  real, allocatable :: gtmp1(:,:)
+  real, allocatable :: gtmp1(:,:),global_member(:)
   integer           :: m
   integer           :: l,i,ix,iy,ix1,iy1
   integer :: ierr
 
+  ! Catchment restart preserves original global IDs and
+  ! member-interleaved NetCDF layout; no processor-order dependence.
+  if(HYMAP3_routing_struc(n)%catchment_active)then
+     allocate(global_member(LIS_rc%glbnroutinggrid(n)))
+     if(LIS_masterproc) &
+          allocate(gtmp(LIS_rc%glbnroutinggrid(n)*LIS_rc%nensem(n)))
+     do m=1,LIS_rc%nensem(n)
+        call HYMAP3_gather_tiles(n,var(:,m),global_member)
+        if(LIS_masterproc)then
+           do i=1,LIS_rc%glbnroutinggrid(n)
+              gtmp(m+(i-1)*LIS_rc%nensem(n))=global_member(i)
+           enddo
+        endif
+     enddo
+     if(LIS_masterproc)then
+#if (defined USE_NETCDF3 || defined USE_NETCDF4)
+        ierr=nf90_put_var(ftn,varid,gtmp,(/1/), &
+             (/LIS_rc%glbnroutinggrid(n)*LIS_rc%nensem(n)/))
+        call LIS_verify(ierr,'nf90_put_var failed for catchment ens restart')
+#endif
+        deallocate(gtmp)
+     endif
+     deallocate(global_member)
+     return
+  endif
   if(LIS_masterproc) then
      allocate(gtmp(LIS_rc%glbnroutinggrid(n)*LIS_rc%nensem(n)))
      allocate(gtmp1(LIS_rc%glbnroutinggrid(n),LIS_rc%nensem(n)))
