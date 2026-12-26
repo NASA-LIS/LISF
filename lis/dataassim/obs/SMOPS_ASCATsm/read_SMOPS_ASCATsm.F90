@@ -1175,11 +1175,14 @@ subroutine create_SMOPS_ASCATsm_filename(ndir, useRT, yr, mo,da, hr, conv, filen
               //trim(fyr)//trim(fmo)//trim(fda)//trim(fhr)//'.gr2'     
         elseif (file_time >= Ver4_blended_time) then 
             ! NPR-SMOPS-CMAP-6hrly_v4r0_blend_s202404250600000_e202404251159599_c202404251440470.grib2
+            ! SMOPS v5 files have the same name with v5r0. No switch date is used:
+            ! whichever of v4r0 / v5r0 is on disk for this 6-hour window is read;
+            ! if both are, the v5r0 file is read (last in the sorted list).
             !filename = trim(ndir)//'/'//'/NPR-SMOPS-CMAP-6hrly_v4r0_blend_s' &
             !  //trim(yyyymmdd)//'00000_e'//trim(yyyymmdd)//'*_c'//trim(yyyymmdd)//'*.grib2'
            filename = 'NULL' ! EMK Initialize
            if (LIS_masterproc) then
-               list_files = trim(ndir)//'/'//'NPR-SMOPS-CMAP-6hrly_v4r0_blend_s' &
+               list_files = trim(ndir)//'/'//'NPR-SMOPS-CMAP-6hrly_v[45]r0_blend_s' &
                  //trim(yyyymmdd)//trim(fhr)//'*.grib2'
 
                write(LIS_logunit,*) &
