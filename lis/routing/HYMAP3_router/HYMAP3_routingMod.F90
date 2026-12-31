@@ -834,16 +834,24 @@ contains
        endif
     enddo
 
+    !ag(20Dec2026) HYMAP3 exchange interval is the LIS clock timestep.
+    ! Keep adaptive hydraulic substeps inside HYMAP3_model unchanged.
     call ESMF_ConfigFindLabel(LIS_config,&
          "HYMAP3 routing model time step:",rc=status)
+    if(status==0)then
+       write(LIS_logunit,*) &
+            "[ERR] Remove HYMAP3 routing model time step: from lis.config; " // &
+            "HYMAP3 now uses the LIS clock timestep"
+       call LIS_endrun()
+    endif
     do n=1, LIS_rc%nnest
-       call ESMF_ConfigGetAttribute(LIS_config,time,rc=status)
-       call LIS_verify(status,&
-            "HYMAP3 routing model time step: not defined")
-
-       call LIS_parseTimeString(time,HYMAP3_routing_struc(n)%dt)
-
-       call LIS_update_timestep(LIS_rc,n,HYMAP3_routing_struc(n)%dt)
+       HYMAP3_routing_struc(n)%dt = LIS_rc%ts
+       if(HYMAP3_routing_struc(n)%dt <= 0.)then
+          write(LIS_logunit,*) "[ERR] Invalid LIS clock timestep for HYMAP3"
+          call LIS_endrun()
+       endif
+       write(LIS_logunit,*) "[INFO] HYMAP3 LIS timestep [s]: ", &
+            HYMAP3_routing_struc(n)%dt
     enddo
 
     call ESMF_ConfigFindLabel(LIS_config,&
@@ -1171,6 +1179,13 @@ contains
        HYMAP3_routing_struc(n)%rbiasflag=0
        call ESMF_ConfigGetAttribute(LIS_config,&
             HYMAP3_routing_struc(n)%rbiasflag,default=0,rc=status)
+       !ag(20Dec2026) Recycled HYMAP water must not be bias corrected.
+       if(HYMAP3_routing_struc(n)%enable2waycpl==1.and. &
+            HYMAP3_routing_struc(n)%rbiasflag/=0)then
+          write(LIS_logunit,*) &
+               "[WARN] HYMAP3 runoff bias correction disabled for 2-way coupling"
+          HYMAP3_routing_struc(n)%rbiasflag=0
+       endif
        write(LIS_logunit,*) &
             "[INFO] HYMAP3 runoff bias correction: ", &
             HYMAP3_routing_struc(n)%rbiasflag

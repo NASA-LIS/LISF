@@ -849,7 +849,7 @@ contains
                  ETRAN  ,EDIR   ,RUNSRF ,RUNSUB ,DT     ,NSOIL  , & !in
                  NSNOW  ,IST    ,ERRWAT ,ILOC   , JLOC  ,FVEG   , &
                  SAV    ,SAG    ,FSRV   ,FSRG   ,ZWT    ,PAH    , &
-                 PAHV   ,PAHG   ,PAHB   )   !in ( Except ERRWAT, which is out )
+                 PAHV   ,PAHG   ,PAHB   ,rivsto ,fldsto )   !in ( Except ERRWAT, which is out )
 
 ! urban - jref
     QFX = ETRAN + ECAN + EDIR
@@ -1341,7 +1341,7 @@ ENDIF   ! CROPTYPE == 0
                     ETRAN  ,EDIR   ,RUNSRF ,RUNSUB ,DT     ,NSOIL  , &
                     NSNOW  ,IST    ,ERRWAT, ILOC   ,JLOC   ,FVEG   , &
                     SAV    ,SAG    ,FSRV   ,FSRG   ,ZWT    ,PAH    , &
-                    PAHV   ,PAHG   ,PAHB   )
+                    PAHV   ,PAHG   ,PAHB   ,rivsto ,fldsto )
 ! --------------------------------------------------------------------------------------------------
 ! check surface energy balance and water balance
 ! --------------------------------------------------------------------------------------------------
@@ -1384,6 +1384,8 @@ ENDIF   ! CROPTYPE == 0
   REAL                           , INTENT(IN) :: WA     !water storage in aquifer [mm]
   REAL                           , INTENT(IN) :: DT     !time step [sec]
   REAL                           , INTENT(IN) :: BEG_WB !water storage at begin of a timesetp [mm]
+  !ag(21Dec2026) External HyMAP to NoahMP401 water exchange [m/s].
+  REAL                           , INTENT(IN) :: rivsto, fldsto
   REAL                           , INTENT(OUT) :: ERRWAT !error in water balance [mm/timestep]
   REAL, INTENT(IN)   :: PAH     !precipitation advected heat - total (W/m2)
   REAL, INTENT(IN)   :: PAHV    !precipitation advected heat - total (W/m2)
@@ -1397,6 +1399,7 @@ ENDIF   ! CROPTYPE == 0
   REAL                                        :: ERRSW  !error in shortwave radiation balance [w/m2]
   REAL                                        :: FSRVG
   CHARACTER(len=256)                          :: message
+
 ! --------------------------------------------------------------------------------------------------
 !jref:start
    ERRSW   = SWDOWN - (FSA + FSR)
@@ -1457,6 +1460,14 @@ ENDIF   ! CROPTYPE == 0
           END_WB = END_WB + SMC(IZ) * DZSNSO(IZ) * 1000.
         END DO
         ERRWAT = END_WB-BEG_WB-(PRCP-ECAN-ETRAN-EDIR-RUNSRF-RUNSUB)*DT
+        !ag(21Dec2026) This budget excludes the HyMAP -> NoahMP401 water
+        !exchange. WATER adds it to infiltration (fldfrc==1), or passes
+        !it through RUNSRF (fldfrc==0); both contribute an external input.
+        !Convert m/s to mm/s. Change only the diagnostic, not physics.
+        !Avoid altering the one-way/uncoupled arithmetic when flux is zero.
+        if(rivsto/=0. .or. fldsto/=0.)then
+           ERRWAT=ERRWAT-(rivsto+fldsto)*1000.*DT
+        endif
 
 #ifndef WRF_HYDRO
         IF(ABS(ERRWAT) > 0.1) THEN

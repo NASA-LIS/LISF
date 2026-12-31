@@ -48,7 +48,15 @@ subroutine noahmp401_getsws_hymap2(n)
        enable2waycpl, rc=status)
   call LIS_verify(status)
 
-  if(enable2waycpl==1) then 
+  if(enable2waycpl==1) then
+     !ag(20Dec2026) Both sides must convert the same volume over the
+     ! same exchange interval; otherwise the coupled water budget drifts.
+     if(abs(NOAHMP401_struc(n)%ts-LIS_rc%ts)>1.e-4)then
+        write(LIS_logunit,*) &
+             '[ERR] HYMAP3/NoahMP401 2-way coupling requires matching timesteps', &
+             ' NoahMP401=',NOAHMP401_struc(n)%ts,' LIS=',LIS_rc%ts
+        call LIS_endrun()
+     endif
      ! River Storage
      call ESMF_StateGet(LIS_runoff_state(n),"River Storage",rivsto_field,rc=status)
      call LIS_verify(status,'ESMF_StateGet failed for River Storage')

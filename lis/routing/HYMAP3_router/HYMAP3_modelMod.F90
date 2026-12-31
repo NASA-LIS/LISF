@@ -414,45 +414,45 @@ contains
     real,    intent(out) :: rivvel          !river/floodplain flow
                                             ! velocity [m/s]
     real,    intent(out) :: sfcelv          !water surface elevation
-    real,    intent(out) :: rivout_pre      !previous outflow [m3/s]
-    real,    intent(out) :: rivdph_pre      !previous river depth [m]
+    real,    intent(inout) :: rivout_pre      !previous outflow [m3/s]
+    real,    intent(inout) :: rivdph_pre      !previous river depth [m]
     real,    intent(in)  :: rivdph_pre_down !previous downstream river
                                             ! depth [m]
-
-    real                 :: sfcelv_down     !downstream water surface elevation
-    real                 :: sfcelv_pre      !previous step water surface
-                                            ! elevation (t-1) [m]
-    real                 :: sfcelv_pre_down !previous step downstream water
-                                            ! surface elevation (t-1) [m]
-    real                 :: avgslp, darea
-    real                 :: dflw,dout_pre,dflw_pre,dflw_imp
-    real                 :: slpmax1
+    !ag(20Dec2026) Preserve shallow hydraulic depths in double precision
+    real*8 :: sfcelv_d, sfcelv_down_d
+    real*8 :: sfcelv_pre_d, sfcelv_pre_down_d
+    real*8 :: avgslp, darea, dflw, dout_pre, dflw_pre, dflw_imp
+    real*8 :: slpmax1
 
     ! ================================================
-    sfcelv=rivelv+rivdph
-    sfcelv_down=rivelv_down+rivdph_down
-    sfcelv_pre=rivelv+rivdph_pre
-    sfcelv_pre_down=rivelv_down+rivdph_pre_down
-    slpmax1=max(slpmax,(rivelv-rivelv_down)/nxtdst)
+    sfcelv_d=dble(rivelv)+dble(rivdph)
+    sfcelv=real(sfcelv_d)
+    sfcelv_down_d=dble(rivelv_down)+dble(rivdph_down)
+    sfcelv_pre_d=dble(rivelv)+dble(rivdph_pre)
+    sfcelv_pre_down_d=dble(rivelv_down)+dble(rivdph_pre_down)
+    slpmax1=max(dble(slpmax), &
+         (dble(rivelv)-dble(rivelv_down))/dble(nxtdst))
 
     if(outlet==0)then
-       avgslp=min(max((sfcelv-sfcelv_down)/nxtdst,bckslpmax),slpmax1)
-       dflw=max(0.,max(sfcelv,sfcelv_down)-rivelv)
-       darea=rivwth*dflw
-       dflw_pre=max(0.,max(sfcelv_pre,sfcelv_pre_down)-rivelv)
+       avgslp=min(max((sfcelv_d-sfcelv_down_d)/dble(nxtdst), &
+            dble(bckslpmax)),slpmax1)
+       dflw=max(0.d0,max(sfcelv_d,sfcelv_down_d)-dble(rivelv))
+       darea=dble(rivwth)*dflw
+       dflw_pre=max(0.d0,max(sfcelv_pre_d,sfcelv_pre_down_d)-dble(rivelv))
        dflw_imp=sqrt(dflw*dflw_pre)
-       if(dflw_imp<=0.)dflw_imp=dflw
+       if(dflw_imp<=0.d0)dflw_imp=dflw
 
-       if(dflw_imp>1e-10.and.darea>1e-10)then
-          dout_pre=rivout_pre/rivwth
+       if(dflw_imp>1.d-10.and.darea>1.d-10)then
+          dout_pre=dble(rivout_pre)/dble(rivwth)
           if(dout_pre<0)then
-             dout_pre=max(rivout_pre,-6e5)/rivwth
+             dout_pre=dble(max(rivout_pre,-6e5))/dble(rivwth)
           else
-             dout_pre=min(rivout_pre,6e5)/rivwth
+             dout_pre=dble(min(rivout_pre,6e5))/dble(rivwth)
           endif
-          rivout=rivwth*(dout_pre+grv*dt*dflw_imp*avgslp)/ &
-               (1.+grv*dt*manval**2.*abs(dout_pre)*dflw_imp**(-7./3))
-
+          rivout=real(dble(rivwth)*(dout_pre+dble(grv)*dble(dt)* &
+               dflw_imp*avgslp)/ &
+               (1.d0+dble(grv)*dble(dt)*dble(manval)**2.d0* &
+               abs(dout_pre)*dflw_imp**(-7.d0/3.d0)))
           if(flowid==2.and.((rivout<0.and.refout>0).or. &
                (rivout>0.and.refout<0)))rivout=0.
           if(rivout>=0.)then
@@ -460,7 +460,7 @@ contains
           else
              rivout=-min(abs(rivout),rivsto_down/dt)
           endif
-          rivvel=rivout/darea
+          rivvel=real(dble(rivout)/darea)
        else
           rivout=0.
           rivvel=0.
@@ -469,28 +469,31 @@ contains
        rivdph_pre=rivdph
 
     elseif(outlet==1)then
-       avgslp=min(max((sfcelv-sfcelv_down)/nxtdst,-1.e-2),1.e-2)
-       dflw=max(0.,max(sfcelv,sfcelv_down)-rivelv)
-       darea=rivwth*dflw
-       dflw_pre=max(0.,max(sfcelv_pre,sfcelv_pre_down)-rivelv)
+       avgslp=min(max((sfcelv_d-sfcelv_down_d)/dble(nxtdst), &
+            -1.d-2),1.d-2)
+       dflw=max(0.d0,max(sfcelv_d,sfcelv_down_d)-dble(rivelv))
+       darea=dble(rivwth)*dflw
+       dflw_pre=max(0.d0,max(sfcelv_pre_d,sfcelv_pre_down_d)-dble(rivelv))
        dflw_imp=sqrt(dflw*dflw_pre)
-       if(dflw_imp<=0.)dflw_imp=dflw
+       if(dflw_imp<=0.d0)dflw_imp=dflw
 
-       if(dflw_imp>1e-10.and.darea>1e-10)then
-          dout_pre=rivout_pre/rivwth
+       if(dflw_imp>1.d-10.and.darea>1.d-10)then
+          dout_pre=dble(rivout_pre)/dble(rivwth)
           if(dout_pre<0)then
-             dout_pre=max(rivout_pre,-6e5)/rivwth
+             dout_pre=dble(max(rivout_pre,-6e5))/dble(rivwth)
           else
-             dout_pre=min(rivout_pre,6e5)/rivwth
+             dout_pre=dble(min(rivout_pre,6e5))/dble(rivwth)
           endif
-          rivout=rivwth*(dout_pre+grv*dt*dflw_imp*avgslp)/ &
-               (1.+grv*dt*manval**2.*abs(dout_pre)*dflw_imp**(-7./3))
+          rivout=real(dble(rivwth)*(dout_pre+dble(grv)*dble(dt)* &
+               dflw_imp*avgslp)/ &
+               (1.d0+dble(grv)*dble(dt)*dble(manval)**2.d0* &
+               abs(dout_pre)*dflw_imp**(-7.d0/3.d0)))
           if(rivout>=0.)then
              rivout=min(rivout,rivsto/dt)
           else
              rivout=-min(abs(rivout),rivsto_down/dt)
           endif
-          rivvel=rivout/darea
+          rivvel=real(dble(rivout)/darea)
        else
           rivout=0.
           rivvel=0.

@@ -375,7 +375,9 @@ subroutine HYMAP3_routing_run(n)
            endif
 
            !bias correct runoff fields
-           if(HYMAP3_routing_struc(n)%rbiasflag>0)then
+           !ag(20Dec2026) Never bias-correct recycled HyMAP water.
+            if(HYMAP3_routing_struc(n)%rbiasflag>0.and. &
+                 HYMAP3_routing_struc(n)%enable2waycpl/=1)then
               where(HYMAP3_routing_struc(n)%rbias_ratio/= &
                    HYMAP3_routing_struc(n)%imis.and.&
                    surface_runoff/=HYMAP3_routing_struc(n)%imis)
@@ -628,7 +630,9 @@ subroutine HYMAP3_routing_run(n)
         endif
 
         !bias correct runoff fields
-        if(HYMAP3_routing_struc(n)%rbiasflag==1)then
+        !ag(20Dec2026) Never bias-correct recycled HyMAP water.
+         if(HYMAP3_routing_struc(n)%rbiasflag==1.and. &
+              HYMAP3_routing_struc(n)%enable2waycpl/=1)then
            where(HYMAP3_routing_struc(n)%rbias_ratio/= &
                 HYMAP3_routing_struc(n)%imis.and.&
                 surface_runoff/=HYMAP3_routing_struc(n)%imis)
